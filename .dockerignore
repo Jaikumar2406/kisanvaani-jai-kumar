@@ -1,0 +1,23 @@
+# Keep Docker build contexts small. Data packs are mounted at runtime, not baked in.
+.git
+.gitignore
+.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+node_modules
+.next
+out
+docs
+phases
+kisanvaani-docs
+structured
+knowledge
+feeds
+images
+eval
+reports
+*.md

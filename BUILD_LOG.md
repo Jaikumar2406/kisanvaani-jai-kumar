@@ -14,8 +14,8 @@ Status key: todo | built (waiting for your check) | approved
 | P05 | Data cleaner and quality report | todo (basic checks live in the seed) | |
 | P06 | Row-level security | built (M1a, waiting for your check) | |
 | P07 | Feed connectors with cache | todo | |
-| P08 | Market tools | todo | |
-| P09 | Supply and order tools | todo | |
+| P08 | Market tools | built (M2a, waiting for your check) | |
+| P09 | Supply and order tools | built (M2a, orders only, waiting for your check) | |
 | P10 | Finance tools | todo | |
 | P11 | Weather and chemical tools | todo | |
 | P12 | First orchestrator (text) | todo | |
@@ -87,3 +87,11 @@ Covers profiling (P01), all five schemas/tables (P02–P04) and row-level securi
 - **Data-service:** `services/data-service` exposes `GET /health` (SELECT 1 as `kv_app`, port `8082`); compose waits for `seed` to finish. Gateway and data-service both healthy.
 - **Verified RLS** via psql as `kv_app`: no identity → 0 orders; farmer `F0001` → 4 (own only); officer `Indore` → 14 (district). Matches superuser baselines.
 - **Tests:** `pytest tests` → 13 passed, 2 skipped (privacy tests skip because Postgres has no published host port; verified manually with `docker compose exec`).
+
+### M2a / P08–P09 — market and order tools (2026-12-05)
+Covers market tools (P08) and the own-orders half of supply tools (P09); depot/stock tools remain for M2b.
+- **Endpoints:** `POST /tools/{name}` on `data-service` (`services/data-service/app/main.py`), with `GET /tools` listing names. Identity comes only from a verified HS256 JWT (`app/deps.py`); the body carries only `{args}`.
+- **Tools:** `get_latest_price` (feed `prices_latest.json` first, `market.mandi_prices` fallback, stale flag), `get_price_history` (table, trend in code), `get_my_orders` (RLS, farmer role only).
+- **Shared contracts:** tools return `common.models.ToolResult`. The image build context moved to the repo root with a root `.dockerignore`, and `PYTHONPATH=/app/libs/common`, so `libs/common` is reused rather than duplicated.
+- **Verified:** soybean/Indore → modal 4850, min 4310, max 5420, source `prices_latest.json` (matches the raw feed); `get_price_history` → `ok`, trend `rising`, source `mandi_prices.csv`; `F0001` orders → 4, `F0002` → 2 (RLS isolation); no token → 401; officer on `get_my_orders` → 403.
+- **Tests:** `tests/unit/test_tool_market.py` (feed oracle, stale, trend) and `tests/unit/test_tool_orders.py` (facts, source, status filter). Full suite: 20 passed, 2 skipped.

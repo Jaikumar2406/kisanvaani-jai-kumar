@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import date
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,6 +23,11 @@ class Settings(BaseSettings):
 
     redis_url: str = "redis://localhost:6379/0"
 
+    jwt_secret: str = "change_me_jwt_secret"
+    data_pack_dir: str = "/data"
+    price_stale_days: int = 3
+    price_history_days: int = 30
+
     @property
     def dsn(self) -> str:
         return (
@@ -28,6 +35,14 @@ class Settings(BaseSettings):
             f"dbname={self.postgres_db} user={self.postgres_user} "
             f"password={self.postgres_password}"
         )
+
+    @property
+    def fixed_today(self) -> date:
+        return date.fromisoformat(self.fixed_now[:10])
+
+    @property
+    def feeds_dir(self) -> Path:
+        return Path(self.data_pack_dir) / "feeds"
 
 
 @lru_cache

@@ -64,7 +64,8 @@ services:
   # Connects as the Postgres owner so it can create the kv_app role and bypass RLS.
   seed:
     build:
-      context: ./services/data-service
+      context: .
+      dockerfile: services/data-service/Dockerfile
     command: ["python", "-m", "app.seed.load"]
     environment:
       POSTGRES_HOST: postgres
@@ -87,7 +88,8 @@ services:
   # Non-superuser door to the database, so RLS is enforced.
   data-service:
     build:
-      context: ./services/data-service
+      context: .
+      dockerfile: services/data-service/Dockerfile
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
@@ -96,6 +98,10 @@ services:
       POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-change_me_local}
       REDIS_URL: redis://redis:6379/0
       FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
+      JWT_SECRET: ${JWT_SECRET:-change_me_jwt_secret}
+      DATA_PACK_DIR: /data
+    volumes:
+      - ./feeds:/data/feeds:ro
     ports:
       - "8082:8082"
     depends_on:

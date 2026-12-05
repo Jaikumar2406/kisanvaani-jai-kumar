@@ -51,7 +51,12 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Data quality:** bad-looking rows (for example orders marked delivered after the fixed date) are recorded in `app.data_quality_issues` instead of being silently changed.
 - **Check:** `make seed` (or `.\scripts\dev.ps1 up` on Windows) then `curl http://localhost:8082/health`. The seed prints one line per table with its row count.
 
-(Sections for P05 and later appear here as each phase is approved.)
+### M2a / P08–P09 Market and order tools (built, waiting for your check)
+- **What:** the data-service can now answer "what is soybean in Indore" and "show my orders", each with a source.
+- **How:** the orchestrator (later) calls `POST /tools/{name}` with the user's signed pass. The pass says who you are, so identity never comes from the question. `get_latest_price` reads the price feed first and falls back to the `market.mandi_prices` table, and warns when the price is old. `get_price_history` computes rising/falling/flat in code, not by the LLM. `get_my_orders` runs inside the farmer's row-level security, so it always returns only their orders; an officer calling it is refused.
+- **Check:** a soybean/Indore request returns modal 4850, min 4310, max 5420 with source `prices_latest.json`; farmer `F0001` sees 4 orders and `F0002` sees 2; a request with no pass gets 401.
+
+(Sections for P05, M2b and later appear here as each phase is approved.)
 
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
