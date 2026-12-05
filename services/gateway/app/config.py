@@ -1,0 +1,37 @@
+"""Gateway configuration, read only from environment variables."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All gateway settings. Defaults let the service run without a .env file."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Fixed clock — every service uses this string, never the real clock.
+    fixed_now: str = "2026-12-01T21:30:00+05:30"
+
+    # PostgreSQL
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = "kisanvaani"
+    postgres_user: str = "kisanvaani"
+    postgres_password: str = "change_me_local"
+
+    # Redis
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Qdrant (not used by the gateway yet, kept for completeness)
+    qdrant_url: str = "http://qdrant:6333"
+
+    gateway_port: int = 8080
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance."""
+    return Settings()

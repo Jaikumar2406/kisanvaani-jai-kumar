@@ -1,0 +1,1 @@
+"""KisanVaani gateway service package."""

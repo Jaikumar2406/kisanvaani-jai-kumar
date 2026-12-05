@@ -1,0 +1,97 @@
+# ---------------------------------------------------------------------------
+# Design & build documentation (NOT application code)
+# The provided DATA PACK (structured/, knowledge/, feeds/, images/, eval/) IS
+# committed on purpose so a fresh clone starts with data loaded (M0).
+# ---------------------------------------------------------------------------
+/docs/
+/phases/
+/kisanvaani-docs/
+/*.md
+
+# Defensive: never let a stray rule hide the data pack
+!/structured/
+!/knowledge/
+!/feeds/
+!/images/
+!/eval/
+
+# ---------------------------------------------------------------------------
+# Secrets / environment
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# ---------------------------------------------------------------------------
+# Node / Next.js / frontend
+# ---------------------------------------------------------------------------
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------------------------------------------------------------------------
+# Test / tooling artifacts
+# ---------------------------------------------------------------------------
+playwright-report/
+test-results/
+blob-report/
+
+# ---------------------------------------------------------------------------
+# Terraform
+# ---------------------------------------------------------------------------
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+override.tf
+
+# ---------------------------------------------------------------------------
+# Generated reports & local outputs
+# ---------------------------------------------------------------------------
+/reports/*
+!/reports/.gitkeep
+*.log
+
+# ---------------------------------------------------------------------------
+# OS / editor
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# ---------------------------------------------------------------------------
+# Docker / local overrides
+# ---------------------------------------------------------------------------
+docker-compose.override.yml
