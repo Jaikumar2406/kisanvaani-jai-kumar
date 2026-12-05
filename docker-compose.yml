@@ -60,17 +60,60 @@ services:
       timeout: 5s
       retries: 10
 
-  # One-shot placeholders. Run with: docker compose --profile jobs run --rm seed
+  # One-shot: build schema + RLS, then load every CSV. Idempotent (truncate+load).
+  # Connects as the Postgres owner so it can create the kv_app role and bypass RLS.
   seed:
-    image: python:3.12-slim
-    profiles: ["jobs"]
-    command: ["python", "-c", "print('seed job placeholder (M1): load + clean data pack')"]
+    build:
+      context: ./services/data-service
+    command: ["python", "-m", "app.seed.load"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-kisanvaani}
+      POSTGRES_USER: ${POSTGRES_USER:-kisanvaani}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local}
+      APP_DB_USER: kv_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me_local}
+      DATA_PACK_DIR: /data
+    volumes:
+      - ./structured:/data/structured:ro
+      - ./knowledge:/data/knowledge:ro
+      - ./feeds:/data/feeds:ro
+      - ./eval:/data/eval:ro
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
 
+  # Non-superuser door to the database, so RLS is enforced.
+  data-service:
+    build:
+      context: ./services/data-service
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-kisanvaani}
+      POSTGRES_USER: kv_app
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-change_me_local}
+      REDIS_URL: redis://redis:6379/0
+      FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8082/health').status==200 else sys.exit(1)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # One-shot placeholder. Run with: docker compose --profile jobs run --rm ingest
   ingest:
     image: python:3.12-slim
     profiles: ["jobs"]

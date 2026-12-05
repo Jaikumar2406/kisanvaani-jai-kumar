@@ -1,0 +1,62 @@
+> **Note (5 Dec):** written for the v1 stack. Where it names Pinecone, Vite or a hand-written orchestrator, `docs/ARCHITECTURE.md` and `docs/TECH_STACK.md` are authoritative.
+
+# HOW_IT_WORKS
+
+Plain-language guide. It grows as phases are approved. If you can read this file you can explain the project.
+
+## The idea in one paragraph
+A farmer speaks a question in their language. The system turns speech into text (Deepgram), works out what the question is about (Gemini), fetches the facts from tables, feeds or documents, writes a short answer using only those facts (Gemini), checks the answer is safe (our own code), and speaks it back (Sarvam). If it is not sure, a human expert answers.
+
+## The journey of one question
+```
+Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
+   -> [Agents] fetch facts from: Postgres tables | weather/price feeds | Pinecone documents
+   -> [Orchestrator] write short answer from facts only (Gemini)
+   -> [Safety gate] banned chemical? dose too high? rain coming? loan advice? made-up number?
+        PASS -> [Sarvam] speak answer     BLOCK -> explain why     ESCALATE -> expert ticket
+```
+
+## The golden rules
+1. Every number comes from a table or feed, never from the LLM.
+2. Privacy is enforced inside the database (row-level security).
+3. Safety is plain code that the LLM cannot override.
+4. When unsure, ask a human and tell the farmer what happens next.
+5. The system clock is fixed at 1 Dec 2026, 21:30 IST.
+
+## Who does what (the services)
+| Service | Job in plain words |
+|---|---|
+| gateway | Front door: login, checks your pass, only lets you see what your role allows |
+| data | Holds the tables, cleans bad data, reads weather and price feeds, offers fact-lookup tools |
+| rag | Reads documents, cuts them into pieces, stores them in Pinecone, finds the right piece for a question |
+| agents | Specialists: weather, market, supply and orders, finance, schemes, crop health, inputs and spraying |
+| orchestrator | Traffic controller: picks specialists, merges their facts, writes the answer |
+| safety | The last gate before the farmer sees anything; also creates expert tickets |
+| speech | Ears (Deepgram) and mouth (Sarvam) |
+| vision | Checks photo quality and looks at crop photos |
+| frontend | The web page farmers, officers and experts use |
+
+## What is built so far
+
+### M0 / P00 Scaffold and infrastructure (built, waiting for your check)
+- **What:** a Postgres database, a Redis cache, a Qdrant vector store, and a gateway that says whether the stack is alive.
+- **How:** `docker-compose.yml` starts the three infra containers plus the gateway. The gateway (`services/gateway/app/main.py`) checks Postgres and Redis on `/health`; `/clock` returns the fixed time from `.env` (`2026-12-01T21:30:00+05:30`). Shared contracts live in `libs/common`.
+- **Why:** everything else plugs into this base. One command must start it: `make up` (Linux/macOS) or `.\scripts\dev.ps1 up` (Windows).
+- **Check:** start the stack, then hit `/health` (status ok, postgres ok, redis ok) and `/clock` (the fixed time).
+
+### M1a / P01–P04, P06 The tables and who may see them (built, waiting for your check)
+- **What:** the real data pack is now in Postgres, and private farmer records are protected inside the database itself.
+- **How:** the `seed` job (`services/data-service/app/seed/load.py`) creates a non-superuser role `kv_app`, builds five schemas (`ref`, `market`, `ops`, `farmer`, `app`) from `001_schema.sql`, turns on row-level security with `002_rls.sql`, then truncates and reloads every CSV. The data-service (`services/data-service/app/main.py`) is the only thing that connects as `kv_app`; its `/health` proves the door works.
+- **Who sees what:** a farmer sees only their own rows; a field officer sees farmers in their district; an expert sees the farmer on an escalated ticket; with no identity the database returns zero private rows. Public reference, market and cold-storage data is readable by all.
+- **Data quality:** bad-looking rows (for example orders marked delivered after the fixed date) are recorded in `app.data_quality_issues` instead of being silently changed.
+- **Check:** `make seed` (or `.\scripts\dev.ps1 up` on Windows) then `curl http://localhost:8082/health`. The seed prints one line per table with its row count.
+
+(Sections for P05 and later appear here as each phase is approved.)
+
+## Glossary
+- **RAG**: search documents by meaning, then answer using what was found.
+- **Embedding**: a list of numbers that captures the meaning of a text.
+- **RLS (row-level security)**: the database only returns rows you are allowed to see.
+- **JWT**: a signed pass that says who you are and your role.
+- **Escalation**: handing a question to a human expert.
+- **Agent-to-agent call**: one specialist asking another for a fact, through the orchestrator.

@@ -1,20 +1,21 @@
 SHELL := /bin/sh
 
-.PHONY: help env up down reset logs ps health test
+.PHONY: help env up down reset logs ps health seed test
 
 help:
 	@echo "make up      copy .env if missing, build and start the stack, then health check"
 	@echo "make down    stop and remove containers (keeps volumes)"
 	@echo "make reset   stop and remove containers AND volumes (wipes data)"
+	@echo "make seed    rebuild the schema and reload the data pack"
 	@echo "make logs    follow logs"
-	@echo "make health  curl gateway /health and /clock"
+	@echo "make health  curl gateway and data-service health"
 	@echo "make test    run unit tests"
 
 env:
 	@if [ ! -f .env ]; then cp .env.example .env; echo "created .env from .env.example"; else echo ".env already exists"; fi
 
 up: env
-	docker compose up -d --build
+	docker compose up -d --build --remove-orphans
 	@sleep 5
 	@$(MAKE) health
 
@@ -23,6 +24,10 @@ down:
 
 reset:
 	docker compose down -v
+
+seed:
+	docker compose up -d postgres
+	docker compose run --rm seed
 
 logs:
 	docker compose logs -f
@@ -33,6 +38,7 @@ ps:
 health:
 	@curl -fsS http://localhost:8080/health && echo
 	@curl -fsS http://localhost:8080/clock && echo
+	@curl -fsS http://localhost:8082/health && echo
 
 test:
 	python -m pytest tests/unit -q
