@@ -56,6 +56,12 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **How:** the orchestrator (later) calls `POST /tools/{name}` with the user's signed pass. The pass says who you are, so identity never comes from the question. `get_latest_price` reads the price feed first and falls back to the `market.mandi_prices` table, and warns when the price is old. `get_price_history` computes rising/falling/flat in code, not by the LLM. `get_my_orders` runs inside the farmer's row-level security, so it always returns only their orders; an officer calling it is refused.
 - **Check:** a soybean/Indore request returns modal 4850, min 4310, max 5420 with source `prices_latest.json`; farmer `F0001` sees 4 orders and `F0002` sees 2; a request with no pass gets 401.
 
+### M3 / P12–P15 Login, the orchestrator and the first screen (built, waiting for your check)
+- **What:** a farmer can now log in with a demo ID and code, type a question, and get a short answer with its source, in English or Hindi.
+- **How:** the gateway checks the demo code, looks up the person, and gives back a signed pass in a cookie; it never returns the full name or phone. The `/ask` route passes your question and your signed pass to the orchestrator. The orchestrator works out the topic (market price or your orders), asks the data-service tools for the facts, and writes an answer from those facts only. Because the tools still receive your pass, the database keeps showing you only your own rows. Safety gates exist in the pipeline but are stubs for now (they always pass). Answers are filled in from templates, so no Gemini key is needed yet.
+- **Screen:** `http://localhost:3000` has a demo login and an ask box. Try `F0001` / `123456`, then ask "soybean ka bhav Indore mandi mein?" or "mera order kahan hai".
+- **Check:** Hindi soybean/Indore returns modal ₹4850 with source `prices_latest.json`; English wheat/Ujjain returns 2780 in English; `F0001` sees 4 orders; an officer asking for own orders gets a caveat instead of data; asking without login gets 401.
+
 (Sections for P05, M2b and later appear here as each phase is approved.)
 
 ## Glossary

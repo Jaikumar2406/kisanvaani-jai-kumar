@@ -1,0 +1,25 @@
+"""Orchestrator configuration, read only from environment variables."""
+
+from __future__ import annotations
+
+from datetime import date
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    fixed_now: str = "2026-12-01T21:30:00+05:30"
+    data_service_url: str = "http://localhost:8082"
+    confidence_min: float = 0.60
+
+    @property
+    def fixed_today(self) -> date:
+        return date.fromisoformat(self.fixed_now[:10])
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

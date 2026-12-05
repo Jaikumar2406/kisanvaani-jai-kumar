@@ -18,11 +18,11 @@ Status key: todo | built (waiting for your check) | approved
 | P09 | Supply and order tools | built (M2a, orders only, waiting for your check) | |
 | P10 | Finance tools | todo | |
 | P11 | Weather and chemical tools | todo | |
-| P12 | First orchestrator (text) | todo | |
-| P13 | First text screen | todo | |
-| P14 | Login and JWT | todo | |
-| P15 | Gateway protects every route | todo | |
-| P16 | Privacy tests (CI-blocking) | todo | |
+| P12 | First orchestrator (text) | built (M3, waiting for your check) | |
+| P13 | First text screen | built (M3, waiting for your check) | |
+| P14 | Login and JWT | built (M3, waiting for your check) | |
+| P15 | Gateway protects every route | built (M3, auth + `/ask`; health/clock stay public) | |
+| P16 | Privacy tests (CI-blocking) | todo (RLS tests exist; CI wiring pending) | |
 | P17 | Read the documents | todo | |
 | P18 | OCR the scanned circular | todo | |
 | P19 | Chunk the documents | todo | |
@@ -95,3 +95,13 @@ Covers market tools (P08) and the own-orders half of supply tools (P09); depot/s
 - **Shared contracts:** tools return `common.models.ToolResult`. The image build context moved to the repo root with a root `.dockerignore`, and `PYTHONPATH=/app/libs/common`, so `libs/common` is reused rather than duplicated.
 - **Verified:** soybean/Indore → modal 4850, min 4310, max 5420, source `prices_latest.json` (matches the raw feed); `get_price_history` → `ok`, trend `rising`, source `mandi_prices.csv`; `F0001` orders → 4, `F0002` → 2 (RLS isolation); no token → 401; officer on `get_my_orders` → 403.
 - **Tests:** `tests/unit/test_tool_market.py` (feed oracle, stale, trend) and `tests/unit/test_tool_orders.py` (facts, source, status filter). Full suite: 20 passed, 2 skipped.
+
+### M3 / P12–P15 — login, orchestrator slice, text screen (2026-12-05)
+Covers the text orchestrator (P12), first screen (P13), demo login + JWT (P14) and gateway protection of the asking route (P15). No Gemini, speech or documents yet; answers are templates over tool facts.
+- **Gateway auth:** `POST /auth/login {id, code}` checks `code == DEMO_OTP`, looks up `farmer.farmers` then `app.staff` with the owner connection (the `kv_app` role cannot read private rows before an identity exists), and returns only `{role, language, display_name_masked}`. It sets an httpOnly `kv_token` cookie (HS256 claims `sub/role/district/language`, 8 h). `GET /auth/me`, `POST /auth/logout`, and `POST /ask` (forwards the bearer to the orchestrator, maps 502/504) are added; `X-Request-Id` middleware tags every response.
+- **Orchestrator:** `services/orchestrator` runs a LangGraph `StateGraph` (`understand -> safety_input -> make_plan -> run_agents -> compose -> safety_output -> finalize`) with rule-based understanding (multilingual keyword lexicons, commodity/district slots), `market` and `supply_chain` agents, en/hi composer templates, and stub safety that always PASSes. It calls `data-service` `/tools/{name}` with the caller's JWT, so RLS still decides what the agent may see. `langgraph==0.2.60`.
+- **Frontend:** Next.js 15.1.3 / React 19, `output: "standalone"`, `/login` and `/ask` pages, rewrite `/api/:path*` to the gateway; container port 3000. Compose now also starts `orchestrator` (internal 8081) and `frontend`.
+- **Language:** the reply language follows the text (Devanagari/Telugu/Tamil script or romanised Hindi markers such as `ka/hai/mera/bhav`); the account language is only a fallback. This was fixed after an English question from a Hindi-preferring account was first answered in Hindi.
+- **Verified live (through the frontend proxy):** `F0001` login → masked `R*** P***` + cookie; Hindi soybean/Indore → ₹4850 (min 4310, max 5420), source `prices_latest.json` as of 2026-12-01; English wheat/Ujjain → 2780 (2590–3010) in English; "mera order kahan hai" → 4 orders with source `orders.csv`; officer `S001` asking for own orders → caveat, no data; `/ask` without login → 401; `/login` renders; gateway `/health` ok and `/clock` fixed.
+- **Tests:** `tests/unit/test_gateway_auth.py` (masking, JWT round-trip, login/me/logout, /ask proxy) and `tests/unit/test_orchestrator_pipeline.py` (understand/plan/compose, graph with fake tools, missing-slot prompt, staff refusal). Full suite: 35 passed, 2 skipped.
+- **Known risk:** `npm` flags `next@15.1.3` for CVE-2025-66478. Kept pinned for this local demo; upgrade before any network exposure.

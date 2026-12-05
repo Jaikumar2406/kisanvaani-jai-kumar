@@ -30,6 +30,15 @@ class Settings(BaseSettings):
 
     gateway_port: int = 8080
 
+    # Auth
+    jwt_secret: str = "change_me_jwt_secret"
+    demo_otp: str = "123456"
+    jwt_ttl_minutes: int = 480
+
+    # Internal services
+    orchestrator_url: str = "http://localhost:8081"
+    data_service_url: str = "http://localhost:8082"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -43,12 +43,18 @@ services:
       QDRANT_URL: http://qdrant:6333
       FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
       GATEWAY_PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET:-change_me_jwt_secret}
+      DEMO_OTP: ${DEMO_OTP:-123456}
+      ORCHESTRATOR_URL: http://orchestrator:8081
+      DATA_SERVICE_URL: http://data-service:8082
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      orchestrator:
         condition: service_healthy
     healthcheck:
       test:
@@ -118,6 +124,41 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # LangGraph orchestrator (internal only). Calls data-service tools with the JWT.
+  orchestrator:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    environment:
+      DATA_SERVICE_URL: http://data-service:8082
+      FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
+      CONFIDENCE_MIN: ${CONFIDENCE_MIN:-0.60}
+    depends_on:
+      data-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8081/health').status==200 else sys.exit(1)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Next.js app: /login and /ask; proxies /api/* to the gateway.
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      gateway:
+        condition: service_healthy
 
   # One-shot placeholder. Run with: docker compose --profile jobs run --rm ingest
   ingest:

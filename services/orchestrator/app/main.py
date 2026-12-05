@@ -1,0 +1,53 @@
+"""KisanVaani orchestrator entrypoint. Internal only; the gateway calls POST /run."""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from .config import get_settings
+from .graph import build_graph
+from .tools_client import ToolClient
+
+app = FastAPI(title="KisanVaani Orchestrator", version="0.1.0")
+
+
+class RunRequest(BaseModel):
+    identity: dict
+    input: dict = Field(default_factory=dict)
+
+
+@app.get("/health")
+async def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.post("/run")
+def run(body: RunRequest, authorization: str | None = Header(default=None)) -> dict:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="unauthenticated")
+    token = authorization.split(" ", 1)[1].strip()
+
+    settings = get_settings()
+    tool_client = ToolClient(settings.data_service_url, token)
+    graph = build_graph(tool_client)
+
+    initial = {
+        "request_id": uuid.uuid4().hex,
+        "identity": body.identity,
+        "jwt": token,
+        "input": body.input,
+        "language": body.identity.get("language") or "en",
+        "intents": [],
+        "slots": {},
+        "plan": [],
+        "results": [],
+        "facts": [],
+        "sources": [],
+        "caveats": [],
+        "trace": [],
+    }
+    final = graph.invoke(initial)
+    return final["response"]
