@@ -62,7 +62,13 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Screen:** `http://localhost:3000` has a demo login and an ask box. Try `F0001` / `123456`, then ask "soybean ka bhav Indore mandi mein?" or "mera order kahan hai".
 - **Check:** Hindi soybean/Indore returns modal ₹4850 with source `prices_latest.json`; English wheat/Ujjain returns 2780 in English; `F0001` sees 4 orders; an officer asking for own orders gets a caveat instead of data; asking without login gets 401.
 
-(Sections for P05, M2b and later appear here as each phase is approved.)
+### M2b / P09-P11 The rest of the facts (built, waiting for your check)
+- **What:** the data-service can now answer about weather, minimum support price, chemicals, safe doses, glossary words, depots and stock, cold storage, schemes, and the farmer's own bookings, loans, ledger, claims and subsidies.
+- **How:** each tool still arrives with the user's signed pass and returns facts plus the exact pack file it used. Weather reads `feeds/weather/<district>.json` and works out the next dry window in code. The chemical tool follows the alias table, then the chemical table, then the glossary, so "lal dawa" finds the banned product instead of guessing. The dose tool only returns a row from `dose_limits.csv`; if the crop or pest is not listed it says so and lists the targets it does know. Demand and money tools run under the farmer's row-level security, so they only ever see that farmer's rows.
+- **Why:** agents must never invent a dose, a price or a balance. Flagged facts (banned chemical, synthetic MSP, out-of-stock depot, full cold store, stale weather) travel as caveats so the answer can warn the farmer.
+- **Check:** ask for Indore weather and get 0% rain on 2026-12-02; ask for soybean MSP and get 5400 with a synthetic-value warning; ask for kwinathrin on soybean girdle beetle and get 300 ml with a 30-day pre-harvest interval; ask for DAP at Indore and hear it is out of stock; sign in as `F0001` and see the overdue loan and ledger balance.
+
+(Sections for P05, M1b and later appear here as each phase is approved.)
 
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.

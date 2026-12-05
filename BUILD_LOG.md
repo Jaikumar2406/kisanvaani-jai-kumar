@@ -15,9 +15,9 @@ Status key: todo | built (waiting for your check) | approved
 | P06 | Row-level security | built (M1a, waiting for your check) | |
 | P07 | Feed connectors with cache | todo | |
 | P08 | Market tools | built (M2a, waiting for your check) | |
-| P09 | Supply and order tools | built (M2a, orders only, waiting for your check) | |
-| P10 | Finance tools | todo | |
-| P11 | Weather and chemical tools | todo | |
+| P09 | Supply and order tools | built (M2a orders; M2b depots, stock, cold storage, bookings) | |
+| P10 | Finance tools | built (M2b, waiting for your check) | |
+| P11 | Weather and chemical tools | built (M2b, waiting for your check) | |
 | P12 | First orchestrator (text) | built (M3, waiting for your check) | |
 | P13 | First text screen | built (M3, waiting for your check) | |
 | P14 | Login and JWT | built (M3, waiting for your check) | |
@@ -105,3 +105,11 @@ Covers the text orchestrator (P12), first screen (P13), demo login + JWT (P14) a
 - **Verified live (through the frontend proxy):** `F0001` login → masked `R*** P***` + cookie; Hindi soybean/Indore → ₹4850 (min 4310, max 5420), source `prices_latest.json` as of 2026-12-01; English wheat/Ujjain → 2780 (2590–3010) in English; "mera order kahan hai" → 4 orders with source `orders.csv`; officer `S001` asking for own orders → caveat, no data; `/ask` without login → 401; `/login` renders; gateway `/health` ok and `/clock` fixed.
 - **Tests:** `tests/unit/test_gateway_auth.py` (masking, JWT round-trip, login/me/logout, /ask proxy) and `tests/unit/test_orchestrator_pipeline.py` (understand/plan/compose, graph with fake tools, missing-slot prompt, staff refusal). Full suite: 35 passed, 2 skipped.
 - **Known risk:** `npm` flags `next@15.1.3` for CVE-2025-66478. Kept pinned for this local demo; upgrade before any network exposure.
+
+### M2b / P09-P11 - remaining data tools (2026-12-05)
+Covers the rest of supply (P09), finance (P10), and weather/chemicals/dose/MSP/schemes (P11). Feed connectors with Redis caching (P07) remain open; weather reads the pack feed directly for now.
+- **New tools:** `get_msp`; `get_weather` with a deterministic next-dry-window calculation; `get_chemical` (alias table, then chemicals, then glossary fallback); `get_dose_limit` (resolves aliases and never invents a dose); `glossary_lookup`; `get_depot`; `get_depot_stock` (item substring, district/depot filters, out-of-stock caveat); `get_cold_storage` (no-free-capacity caveat); `get_schemes`; and RLS-protected `get_my_bookings`, `get_my_loans`, `get_my_ledger`, `get_my_claims`, `get_my_subsidies`.
+- **Sources:** every result carries the pack file name (`msp_procurement.csv`, `indore.json`, `chemicals.csv`, `dose_limits.csv`, `glossary.csv`, `depots.csv`, `depot_inventory.csv`, `cold_storage.csv`, `storage_bookings.csv`, `loans.csv`, `ledger.csv`, `insurance_claims.csv`, `subsidy_applications.csv`, `schemes.csv`).
+- **Safety:** banned/restricted chemicals and synthetic MSP values are flagged in caveats; doses come only from `ref.dose_limits` and a missing target returns `not_listed` with the available targets.
+- **Verified live (data-service 8082):** Indore weather 2026-12-02 rain 0%, dry window; soybean MSP 5400 with synthetic caveat; `lal dawa` resolves to banned Endovane; kwinathrin/soybean/girdle beetle gives 300 ml, PHI 30 days; Indore depot D01 and urea stock 340 bags; DAP out of stock; Nashik onion cold storage with one full facility caveat; 3 schemes; F0001 loan overdue 20300 due 2026-11-25; ledger 4 rows, balance 64270; F0014 booking B0001; F0003 paid claim CL0003; F0023 drip application documents_pending; officer `get_my_loans` -> 403.
+- **Tests:** `test_tool_reference.py`, `test_tool_weather.py`, `test_tool_supply.py`, `test_tool_finance.py` and a registry import/arg smoke test. Full suite: 59 passed, 2 skipped.
