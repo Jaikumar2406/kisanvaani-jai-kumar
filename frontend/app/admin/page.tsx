@@ -7,6 +7,8 @@
 
 import { useEffect, useState } from "react";
 
+import { DOMAIN_COLOURS, Donut } from "../charts";
+import { DistrictsMap } from "../district-map";
 import { Icon } from "../icons";
 import { useI18n } from "../i18n";
 import { Header, Stat, useSession } from "../shell";
@@ -30,6 +32,7 @@ type Overview = {
   };
   tickets: { status: string; domain: string; count: number }[];
   data_quality: { issue: string; count: number }[];
+  districts: { district: string; farmers: number; tickets: number; open_tickets: number }[];
   audit: {
     recent: { ts: string; actor_id: string; role: string; action: string; resource: string | null }[];
     by_action: { action: string; count: number }[];
@@ -38,7 +41,7 @@ type Overview = {
 
 type Health = { status: string; postgres?: string; redis?: string };
 
-const TABS = ["documents", "safety", "audit", "staff", "health"] as const;
+const TABS = ["documents", "safety", "audit", "staff"] as const;
 
 function sum(rows: { count: number }[]): number {
   return rows.reduce((total, row) => total + row.count, 0);
@@ -65,6 +68,14 @@ export default function AdminPage() {
   }, []);
 
   const openTickets = data ? sum(data.tickets.filter((row) => row.status === "open")) : 0;
+  const areaParts = Object.entries(
+    (data?.tickets || []).reduce<Record<string, number>>((counts, row) => {
+      counts[row.domain] = (counts[row.domain] || 0) + row.count;
+      return counts;
+    }, {}),
+  )
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, value]) => ({ name, value, colour: DOMAIN_COLOURS[name] || "#adb5bd" }));
   const checks = [
     { name: t("admin.health.gateway"), ok: health?.status === "ok" },
     { name: t("admin.health.postgres"), ok: health?.postgres === "ok" },
@@ -76,7 +87,7 @@ export default function AdminPage() {
   return (
     <main className="wide">
       <div className="card">
-        <Header title={t("admin.title")} subtitle={t("admin.note")} me={me} lang={lang} setLang={setLang} t={t} />
+        <Header title={t("admin.welcome")} subtitle={t("admin.note")} me={me} lang={lang} setLang={setLang} t={t} />
         {error ? <p className="error">{error}</p> : null}
         {!data && !error ? <p className="muted">{t("common.loading")}</p> : null}
         {data ? (
@@ -92,6 +103,115 @@ export default function AdminPage() {
               />
               <Stat icon="shield" tone="amber" label={t("admin.stat.events")} value={String(sum(data.safety_events.by_rule))} />
               <Stat icon="ticket" tone="gold" label={t("admin.stat.open_tickets")} value={String(openTickets)} />
+            </div>
+
+            <div className="expert-grid">
+              <section className="panel">
+                <h2>{t("admin.map_title")}</h2>
+                <DistrictsMap
+                  rows={data.districts}
+                  label={(row) => t("admin.map_label", { district: row.district, open: row.open_tickets })}
+                />
+                <p className="map-note">{t("admin.map_note")}</p>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t("settings.district")}</th>
+                        <th>{t("admin.col.farmers")}</th>
+                        <th>{t("admin.col.tickets")}</th>
+                        <th>{t("tickets.status.open")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.districts.map((row) => (
+                        <tr key={row.district}>
+                          <td>
+                            <strong>{row.district}</strong>
+                          </td>
+                          <td>{row.farmers}</td>
+                          <td>{row.tickets}</td>
+                          <td>
+                            <span className={row.open_tickets ? "status-pill status-open" : "status-pill status-delivered"}>
+                              {row.open_tickets}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <div className="side-stack">
+                <section className="panel">
+                  <h2>{t("admin.tab.health")}</h2>
+                  <ul className="health-list">
+                    {checks.map((check) => (
+                      <li key={check.name} className={check.ok ? "ok" : "bad"}>
+                        <Icon name={check.ok ? "check" : "pulse"} />
+                        {check.name}
+                        <span className={check.ok ? "status-pill status-delivered" : "status-pill status-cancelled"}>
+                          {check.ok ? t("admin.health.ok") : t("admin.health.down")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                <section className="panel">
+                  <h2>{t("admin.tickets")}</h2>
+                  <div className="donut-row">
+                    <Donut parts={areaParts} total={sum(data.tickets)} label={t("expert.total_short")} />
+                    <ul className="donut-legend">
+                      {areaParts.map((part) => (
+                        <li key={part.name}>
+                          <i style={{ background: part.colour }} />
+                          {part.name}
+                          <strong>{part.value}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+              </div>
+
+              <section className="panel">
+                <h2>{t("admin.events")}</h2>
+                {data.safety_events.by_rule.length === 0 ? (
+                  <p className="muted">{t("admin.no_events")}</p>
+                ) : (
+                  <ul className="village-bars">
+                    {data.safety_events.by_rule.slice(0, 8).map((row) => (
+                      <li key={`${row.rule_id}-${row.verdict}`}>
+                        <span>
+                          <strong>{row.rule_id}</strong> · {row.verdict}
+                        </span>
+                        <i
+                          className="bar-amber"
+                          style={{ width: `${(row.count / Math.max(...data.safety_events.by_rule.map((item) => item.count))) * 100}%` }}
+                        />
+                        <strong>{row.count}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="muted">{t("admin.events_note")}</p>
+              </section>
+
+              <section className="panel">
+                <h2>{t("admin.audit")}</h2>
+                <ul className="timeline">
+                  {data.audit.recent.slice(0, 5).map((row, index) => (
+                    <li key={index} className={row.action.startsWith("auth") ? "status-answered" : "status-open"}>
+                      <span className="muted-cell">{row.ts.slice(11, 16)}</span>
+                      <span>
+                        <strong>{row.actor_id}</strong> · {row.action} · {row.resource || "–"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
 
             <div className="tabs underline" role="tablist">
@@ -294,22 +414,6 @@ export default function AdminPage() {
               </section>
             ) : null}
 
-            {tab === "health" ? (
-              <section className="panel">
-                <h2>{t("admin.tab.health")}</h2>
-                <ul className="health-list">
-                  {checks.map((check) => (
-                    <li key={check.name} className={check.ok ? "ok" : "bad"}>
-                      <Icon name={check.ok ? "check" : "pulse"} />
-                      {check.name}
-                      <span className={check.ok ? "status-pill status-delivered" : "status-pill status-cancelled"}>
-                        {check.ok ? t("admin.health.ok") : t("admin.health.down")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
           </>
         ) : null}
       </div>

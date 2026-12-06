@@ -236,6 +236,12 @@ def expert_resolve(ref: str, identity: Identity = Depends(get_identity)) -> dict
         conn, identity, "expert.resolve", ref, views.resolve(conn, ref))))
 
 
+@app.get("/expert/activity")
+def expert_activity(identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "expert")
+    return {"activity": _run_as(identity, views.my_expert_activity)}
+
+
 @app.get("/officer/farmers")
 def officer_farmers(identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "field_officer")

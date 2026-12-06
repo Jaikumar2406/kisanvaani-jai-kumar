@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # Internal services
     orchestrator_url: str = "http://localhost:8081"
     data_service_url: str = "http://localhost:8082"
+    rag_service_url: str = "http://localhost:8083"
     speech_service_url: str = "http://localhost:8085"
 
 

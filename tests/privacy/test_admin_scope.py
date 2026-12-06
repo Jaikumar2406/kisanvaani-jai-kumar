@@ -59,8 +59,10 @@ def test_overview_lists_staff_and_document_versions_but_only_counts_tickets(conn
     superseded = [row for row in overview["documents"] if row["superseded_by"]]
     assert superseded and all(row["is_current"] is False for row in superseded)
     assert sum(row["count"] for row in overview["tickets"]) >= 1
-    text = str(overview)
-    assert "private words" not in text and "F0036" not in text
+    # No ticket text anywhere; farmer IDs only inside audit entries, which exist
+    # precisely to say whose records someone opened.
+    assert "private words" not in str(overview)
+    assert "F0036" not in str({key: value for key, value in overview.items() if key != "audit"})
 
 
 def test_farmers_record_safety_events_but_only_the_admin_reads_them(conn):
@@ -107,3 +109,26 @@ def test_a_failed_lookup_writes_no_audit_entry(conn):
     with as_role(conn, "admin", "S900"):
         written = conn.execute("SELECT count(*) FROM app.audit_log WHERE resource = 'TKT-99999'").fetchone()[0]
     assert int(written) == 0
+
+
+def test_an_expert_sees_only_their_own_activity(conn):
+    views = _views()
+    with as_role(conn, "expert", "S101", domains="crop_health,inputs"):
+        views.audited(conn, _Who("S101", "expert"), "expert.reply", "TKT-00001", {"ok": True})
+    with as_role(conn, "expert", "S102", domains="crop_health,inputs"):
+        views.audited(conn, _Who("S102", "expert"), "expert.resolve", "TKT-00002", {"ok": True})
+        mine = views.my_expert_activity(conn)
+    assert mine and all(row["resource"] != "TKT-00001" for row in mine)
+    assert mine[0]["action"] == "expert.resolve"
+    with as_role(conn, "farmer", "F0036"):
+        assert conn.execute("SELECT count(*) FROM app.my_expert_activity()").fetchone()[0] == 0
+
+
+def test_district_counts_are_numbers_for_the_admin_and_nothing_for_others(conn):
+    with as_role(conn, "admin", "S900"):
+        rows = _views().admin_overview(conn)["districts"]
+    assert len(rows) == 8 and sum(row["farmers"] for row in rows) == 40
+    assert set(rows[0]) == {"district", "farmers", "tickets", "open_tickets"}
+    for role, user, district in (("farmer", "F0036", ""), ("field_officer", "S008", "Erode"), ("expert", "S101", "")):
+        with as_role(conn, role, user, district=district):
+            assert conn.execute("SELECT count(*) FROM app.admin_district_counts()").fetchone()[0] == 0

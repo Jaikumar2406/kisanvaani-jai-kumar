@@ -60,11 +60,20 @@ const NAV: Record<string, { href: string; key: string; icon: string }[]> = {
     SETTINGS,
   ],
   field_officer: [
-    { href: "/officer", key: "nav.officer", icon: "map" },
+    { href: "/officer", key: "nav.officer", icon: "dashboard" },
+    { href: "/officer/farmers", key: "nav.farmers", icon: "users" },
+    { href: "/officer/queries", key: "nav.district_queries", icon: "ticket" },
     { href: "/ask", key: "nav.ask", icon: "mic" },
+    { href: "/knowledge", key: "nav.knowledge", icon: "doc" },
     SETTINGS,
   ],
-  expert: [{ href: "/expert", key: "nav.expert", icon: "ticket" }, SETTINGS],
+  expert: [
+    { href: "/expert", key: "nav.expert", icon: "dashboard" },
+    { href: "/expert/queue", key: "nav.queue", icon: "ticket" },
+    { href: "/expert/responses", key: "nav.responses", icon: "chat" },
+    { href: "/knowledge", key: "nav.knowledge", icon: "doc" },
+    SETTINGS,
+  ],
   admin: [{ href: "/admin", key: "nav.admin", icon: "shield" }, SETTINGS],
 };
 

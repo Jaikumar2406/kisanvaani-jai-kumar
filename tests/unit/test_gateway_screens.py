@@ -127,3 +127,32 @@ def test_sign_in_writes_an_audit_entry_and_a_log_line(calls, no_login_audit, cap
 def test_schemes_list_is_forwarded_for_any_signed_in_role(calls):
     assert _client("F0036").get("/schemes").status_code == 200
     assert calls[0][1].endswith("/reference/schemes")
+
+
+def test_expert_tools_are_for_experts_only(calls):
+    assert _client("F0036").get("/expert/activity").status_code == 403
+    assert _client("F0036").post("/kb/search", json={"query": "soybean rust"}).status_code == 403
+    assert calls == []
+    assert _client("S101").get("/expert/activity").status_code == 200
+    assert calls[0][1].endswith("/expert/activity")
+
+
+def test_officers_may_search_the_knowledge_base_but_farmers_may_not(calls, monkeypatch):
+    class Search:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            calls.append(("POST", url, headers, json))
+            return _Upstream(200, {"results": []})
+
+    monkeypatch.setattr(screens.httpx, "AsyncClient", Search)
+    assert _client("F0036").post("/kb/search", json={"query": "soybean rust"}).status_code == 403
+    assert _client("S008").post("/kb/search", json={"query": "soybean rust"}).status_code == 200
+    assert calls[-1][3]["include_superseded"] is False

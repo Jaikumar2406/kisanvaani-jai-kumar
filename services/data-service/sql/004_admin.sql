@@ -35,3 +35,38 @@ DROP POLICY IF EXISTS audit_admin_read ON app.audit_log;
 CREATE POLICY audit_admin_read ON app.audit_log FOR SELECT USING (
     current_setting('app.role', true) = 'admin'
 );
+
+-- An expert's own activity for the expert dashboard: replies and resolves by
+-- this expert only (resolved tickets are hidden from experts by RLS, so the
+-- counts come from the audit log). Nothing about other people is returned.
+CREATE OR REPLACE FUNCTION app.my_expert_activity()
+RETURNS TABLE (ts TIMESTAMPTZ, action TEXT, resource TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+    SELECT a.ts, a.action, a.resource
+    FROM app.audit_log a
+    WHERE current_setting('app.role', true) = 'expert'
+      AND a.actor_id = current_setting('app.user_id', true)
+      AND a.action IN ('expert.reply', 'expert.resolve')
+      AND a.ts > now() - interval '30 days'
+    ORDER BY a.ts DESC
+$$;
+REVOKE ALL ON FUNCTION app.my_expert_activity() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.my_expert_activity() TO kv_app;
+
+-- Per-district counts for the admin map: how many farmers and expert tickets
+-- each district has. Numbers only, never a farmer row, and only for the admin.
+CREATE OR REPLACE FUNCTION app.admin_district_counts()
+RETURNS TABLE (district TEXT, farmers BIGINT, tickets BIGINT, open_tickets BIGINT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, farmer, pg_temp AS $$
+    SELECT f.district,
+           count(DISTINCT f.farmer_id),
+           count(t.ticket_id),
+           count(t.ticket_id) FILTER (WHERE t.status = 'open')
+    FROM farmer.farmers f
+    LEFT JOIN app.tickets t ON t.farmer_id = f.farmer_id
+    WHERE current_setting('app.role', true) = 'admin'
+    GROUP BY f.district
+    ORDER BY f.district
+$$;
+REVOKE ALL ON FUNCTION app.admin_district_counts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.admin_district_counts() TO kv_app;

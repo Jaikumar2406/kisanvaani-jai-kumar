@@ -48,6 +48,7 @@ services:
       DEMO_OTP: ${DEMO_OTP:-123456}
       ORCHESTRATOR_URL: http://orchestrator:8081
       DATA_SERVICE_URL: http://data-service:8082
+      RAG_SERVICE_URL: http://rag-service:8083
       SPEECH_SERVICE_URL: http://speech:8085
     ports:
       - "8080:8080"

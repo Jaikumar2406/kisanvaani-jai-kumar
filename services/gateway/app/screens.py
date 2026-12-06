@@ -86,6 +86,37 @@ async def expert_resolve(ref: str, request: Request, claims: dict = Depends(get_
     return await _forward(request, "POST", f"/expert/tickets/{ref}/resolve")
 
 
+@router.get("/expert/activity")
+async def expert_activity(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    _role(claims, "expert")
+    return await _forward(request, "GET", "/expert/activity")
+
+
+class SearchBody(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    domain: str | None = None
+
+
+@router.post("/kb/search")
+async def kb_search(body: SearchBody, request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    """Knowledge-base search for experts and field officers (current documents only, with sources)."""
+
+    if claims.get("role") not in ("expert", "field_officer"):
+        raise HTTPException(status_code=403, detail="forbidden_role")
+    headers = {"Authorization": f"Bearer {get_token(request)}", "X-Request-Id": request.state.request_id}
+    payload = {"query": body.query, "k": 6, "include_superseded": False}
+    if body.domain:
+        payload["domain"] = body.domain
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            upstream = await client.post(f"{get_settings().rag_service_url}/search", json=payload, headers=headers)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="upstream_error") from exc
+    if upstream.status_code >= 400:
+        raise HTTPException(status_code=502, detail="upstream_error")
+    return JSONResponse(upstream.json())
+
+
 # --- field officer -----------------------------------------------------------
 
 @router.get("/officer/farmers")

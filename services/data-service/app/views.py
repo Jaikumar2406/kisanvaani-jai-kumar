@@ -228,6 +228,12 @@ def schemes(conn) -> list[dict]:
     return rows
 
 
+def my_expert_activity(conn) -> list[dict]:
+    """This expert's own replies and resolves over 30 days (see app.my_expert_activity)."""
+
+    return _rows(conn.execute("SELECT ts, action, resource FROM app.my_expert_activity()"), "ts, action, resource")
+
+
 AUDIT_COLUMNS = "ts, actor_id, role, action, resource"
 
 
@@ -274,4 +280,10 @@ def admin_overview(conn) -> dict:
         "tickets": tickets,
         "data_quality": issues,
         "audit": {"recent": audit, "by_action": audit_counts},
+        # Counts per district for the map (app.admin_district_counts: numbers only).
+        "districts": [
+            {"district": district, "farmers": farmers, "tickets": tickets, "open_tickets": open_tickets}
+            for district, farmers, tickets, open_tickets in conn.execute(
+                "SELECT district, farmers, tickets, open_tickets FROM app.admin_district_counts()").fetchall()
+        ],
     }
