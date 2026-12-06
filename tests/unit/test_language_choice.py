@@ -38,6 +38,12 @@ def _speech_module(name: str):
         ("इंदौर मंडी में आज सोयाबीन का भाव क्या है?", "hi", "hi"),
         ("लासलगाव बाजारात आज कांद्याला काय भाव आहे?", "hi", "mr"),   # Marathi words, any profile
         ("कांद्यावर Carbosulfex मारू का?", "mr", "mr"),
+        ("कांद्यावर Carbosulfex मारू का?", "hi", "mr"),                 # Marathi words, Hindi profile
+        ("उद्या फवारणी करू का?", "hi", "mr"),
+        # Found in the browser check: Hindi "करूँ" and "मारूँ" start like Marathi "करू", "मारू".
+        ("मेरी सोयाबीन की पत्तियों पर भूरे पाउडर जैसे दाने हैं, क्या करूँ?", "hi", "hi"),
+        ("मेरी सोयाबीन की पत्तियों पर भूरे पाउडर जैसे दाने हैं, क्या करूँ?", "mr", "hi"),
+        ("कौन सी दवा मारूँ?", "hi", "hi"),
         ("डीएपी ऑर्डर", "mr", "mr"),                                   # no Hindi markers: profile decides
         ("मेरा ऑर्डर कहाँ है?", "mr", "hi"),                            # clearly Hindi
         ("వరంగల్ మార్కెట్‌లో ఈరోజు పత్తి ధర ఎంత?", "hi", "te"),

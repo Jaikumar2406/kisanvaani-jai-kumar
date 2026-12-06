@@ -92,7 +92,7 @@ Every pack row has the right behaviour. The remaining failures (missing citation
 - Eval voice clips (49, every voice row) are synthesised with Sarvam, not recorded by farmers.
 - Photos are never stored; experts see the photo's description (the closed-list diagnosis) in the ticket question, not the photo. The diagnosis was tested on three public-domain photos, not on farmers' phone photos.
 - The admin screen (optional in the plan) is not built.
-- The 360 px phone layout has not been checked on a real device.
+- Every screen (login, ask, records, expert queue and ticket, officer) was checked in headless Chrome at phone size (360 x 800, touch) and desktop size (1280 x 800): no sideways scrolling, text at least 13 px. It has not been tried on a physical low-end phone.
 
 ## Deliverables
 

@@ -212,16 +212,28 @@ button.danger {
 
 .nav {
   display: flex;
-  gap: 14px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin: 0 0 14px;
+  margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
 }
 
+/* Thumb-sized tap targets on phones (the text alone was about 19 px tall). */
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 8px;
+  margin-left: -8px;
   color: #2f7d32;
   text-decoration: none;
+}
+
+/* Officer farmer cards: the heading and the details on their own lines. */
+.record-card.clickable strong,
+.record-card.clickable .muted {
+  display: block;
 }
 
 .tabs {
