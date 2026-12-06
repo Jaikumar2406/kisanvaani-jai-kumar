@@ -74,6 +74,13 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Failures:** if the speech is unclear, the page asks you to repeat instead of guessing. If Sarvam cannot make audio, the written answer still appears.
 - **Check:** log in as `F0001` / `123456`, press **Speak**, ask "सोयाबीन का भाव इंदौर मंडी में क्या है?", stop, and you should see the Hindi transcript, the ₹4850 answer with `prices_latest.json`, and hear the Hindi reply.
 
+### M5 / P17–P21 Answers from the document pack (built, waiting for your check)
+- **What:** the assistant can now answer advice questions — pests, doses, subsidies, insurance, storage — from the actual guides and circulars, and it names the document, section and page it used.
+- **How:** the RAG service reads the 12 files listed in `knowledge/manifest.csv`. PDFs are read with PyMuPDF so Hindi and Marathi stay readable. The one scanned circular has no text layer, so Tesseract OCR reads it at 300 dpi. Text is split into small chunks labelled with their document, section and page, turned into numbers by Gemini embeddings, and stored in Qdrant. A question is turned into numbers the same way, and Qdrant returns the nearest current chunks.
+- **Freshness:** only the current document is searched by default, so the revised 2026 drip circular wins over the 2025 one. An admin who asks about history can include the superseded 2025 circular; it is labelled `(superseded)` in the answer.
+- **Safety in retrieval:** if nothing is close enough, or if the only crop guide is for a different crop, the assistant says it has no reliable answer instead of guessing. It also refuses to answer an order/price question from documents.
+- **Check:** ask "What pests attack soybean and what is the recommended dose?" and see the Hindi soybean guide cited with page 1; ask "How much drip subsidy…2026?" and see 55%, Rs 60,000 (not 45%, Rs 55,000); sign in as `S900` / `123456` and ask what the April 2025 circular said to see the OCR text labelled superseded; ask "My turmeric leaves have strange spots, what should I spray?" and see that no source exists.
+- **Open:** the personalised sum for "my 3 acres" and the hand-over-to-an-expert path arrive with later phases.
 
 (Sections for P05, M1b and later appear here as each phase is approved.)
 

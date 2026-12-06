@@ -81,6 +81,36 @@ def _orders_answer(facts: dict, language: str) -> str:
     return " ".join(parts)
 
 
+def _excerpt(text: str, limit: int = 650) -> str:
+    cleaned = " ".join(str(text or "").split())
+    if len(cleaned) <= limit:
+        return cleaned
+    return cleaned[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def _knowledge_answer(result, language: str) -> str:
+    parts: list[str] = []
+    for fact in result.facts:
+        source = None
+        if fact.source_ids and fact.source_ids[0] < len(result.sources):
+            source = result.sources[fact.source_ids[0]]
+        text = _excerpt(fact.value)
+        if not text:
+            continue
+        if source is not None:
+            where = source.name
+            if source.section and source.section != source.name:
+                where += f", {source.section}"
+            if source.page:
+                where += f" (page {source.page})"
+            text += f" [{'स्रोत' if language == 'hi' else 'Source'}: {where}]"
+        parts.append(text)
+    if not parts:
+        return ""
+    head = "ज्ञानकोश के अनुसार:" if language == "hi" else "According to the knowledge base:"
+    return head + "\n- " + "\n- ".join(parts)
+
+
 def compose(state: dict) -> str:
     language = state.get("language", "en")
     facts = {fact.key: fact.value for fact in state.get("facts", [])}
@@ -98,6 +128,12 @@ def compose(state: dict) -> str:
         return _market_answer(facts, language)
     if "supply_chain" in intents and "order_count" in facts:
         return _orders_answer(facts, language)
+
+    knowledge = next((result for result in results if result.agent == "knowledge"), None)
+    if knowledge is not None and knowledge.facts:
+        answer = _knowledge_answer(knowledge, language)
+        if answer:
+            return answer
 
     if "unknown" in intents or not intents:
         if language == "hi":

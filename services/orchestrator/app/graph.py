@@ -11,6 +11,7 @@ from common.models import Fact, Source
 
 from .agents.market import run_market
 from .agents.supply import run_supply
+from .agents.knowledge import run_knowledge, wants_history
 from .composer import compose as compose_answer
 from .plan import plan_agents
 from .safety import check_input, check_output
@@ -31,7 +32,7 @@ def _dedupe_sources(sources: list[Source]) -> list[Source]:
     return unique
 
 
-def build_graph(tool_client):
+def build_graph(tool_client, knowledge_client=None):
     def understand_node(state: RunState) -> dict:
         text = (state.get("input") or {}).get("text", "")
         hint = (state.get("input") or {}).get("language_hint")
@@ -61,7 +62,17 @@ def build_graph(tool_client):
         sources: list[Source] = []
         caveats: list[str] = []
         for name in state.get("plan", []):
-            result = AGENTS[name](tool_client, identity, slots)
+            if name == "knowledge":
+                text = (state.get("input") or {}).get("text", "")
+                result = run_knowledge(
+                    knowledge_client,
+                    identity,
+                    text,
+                    include_superseded=wants_history(text),
+                    commodity=slots.get("commodity"),
+                )
+            else:
+                result = AGENTS[name](tool_client, identity, slots)
             results.append(result)
             facts.extend(result.facts)
             sources.extend(result.sources)

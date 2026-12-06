@@ -5,6 +5,7 @@ from __future__ import annotations
 PLAN_BY_INTENT = {
     "market": ["market"],
     "supply_chain": ["supply_chain"],
+    "knowledge": ["knowledge"],
 }
 
 

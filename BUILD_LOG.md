@@ -23,11 +23,12 @@ Status key: todo | built (waiting for your check) | approved
 | P14 | Login and JWT | built (M3, waiting for your check) | |
 | P15 | Gateway protects every route | built (M3, auth + `/ask`; health/clock stay public) | |
 | P16 | Privacy tests (CI-blocking) | todo (RLS tests exist; CI wiring pending) | |
-| P17 | Read the documents | todo | |
-| P18 | OCR the scanned circular | todo | |
-| P19 | Chunk the documents | todo | |
-| P20 | Pinecone index and upload | todo | |
-| P21 | Search with citations | todo | |
+| P17 | Read the documents | built (M5, waiting for your check) | |
+| P18 | OCR the scanned circular | built (M5, waiting for your check) | |
+| P19 | Chunk the documents | built (M5, waiting for your check) | |
+| P20 | Pinecone index and upload | built (M5 with Qdrant, the authoritative stack) | |
+| P21 | Search with citations | built (M5, waiting for your check) | |
+
 | P22 | Agent framework and intent | todo | |
 | P23 | Market and supply agents | todo | |
 | P24 | Weather and inputs agents with agent-to-agent calls | todo | |
@@ -124,3 +125,16 @@ Covers Deepgram STT (P34), Sarvam TTS (P35), and the mic + spoken answer screen 
 - **Verified live:** Sarvam synthesized the Hindi question "सोयाबीन का भाव इंदौर मंडी में क्या है?"; Deepgram transcribed it exactly; the orchestrator answered ₹4850 (min 4310, max 5420) as of 2026-12-01 with source `prices_latest.json`; Sarvam returned 447,864 bytes of MP3, served through both gateway `/audio/{id}` and frontend `/api/audio/{id}`; the same URL without the cookie returned 401. A short/missing-key path returns `needs_confirmation` or 503, covered by tests.
 - **Tests:** `tests/unit/test_speech_contract.py` (Hindi parse, low confidence, multi code-mixed, missing key, TTS base64 + speaker fallback, failure paths, endpoint contracts) and `tests/unit/test_gateway_voice.py` (auth, STT→orchestrator→TTS flow, low-confidence repeat, owner-only audio). Full suite: 69 passed, 2 skipped.
 - **Open:** no browser-driven mic test in CI (MediaRecorder needs a real device); Marathi/Telugu/Tamil/Hinglish UI strings remain P37/P38.
+
+### M5 / P17-P21 - documents in Qdrant with citations (2026-12-06)
+Covers reading the 12 pack documents (P17), OCR of the scanned 2025 circular (P18), chunking (P19), upload to the authoritative Qdrant stack instead of Pinecone (P20), and cited search wired into the orchestrator (P21). Advisory questions now answer from the knowledge pack, not only from tables.
+- **Parsing:** `services/rag-service/app/parsers.py` reads `knowledge/manifest.csv` and every listed file (3 Markdown, 3 DOCX, 5 PDF; 12 total). PDFs use PyMuPDF (`fitz`), because pdfplumber turns the Devanagari and Marathi text in this pack into `(cid:...)` glyphs. DOCX heading styles become `#` section markers; tables are kept as ` | ` rows. The manifest wins for freshness: the 2026 drip circular is current, the 2025 one is marked superseded.
+- **OCR:** `app/ocr.py` renders pages at 300 dpi and runs Tesseract (`tesseract-ocr` is installed in the image). Only `drip_subsidy_circular_2025_scanned.pdf` had no text layer; OCR recovered 940 characters at 58/100 confidence, enough to read 45%, Rs 55,000 and the `superseded` label.
+- **Chunking:** `app/chunker.py` splits on headings, keeps table rows whole, splits long paragraphs by sentence, carries a small sentence overlap, and labels every chunk with `doc_id`, title, section, page and freshness. IDs are deterministic, so re-ingest does not duplicate points. Result: 13 chunks (12 current) because the Hindi soybean guide needs two.
+- **Embeddings and index:** `app/embed.py` uses Gemini `gemini-embedding-001` at 768 dimensions (one batch call; `text-embedding-004` is not available to this key). A deterministic hashing backend keeps tests and offline runs working without a key. `app/store.py` recreates the `kb_chunks` collection with cosine distance, adds payload indexes (`is_current`, `language`, `domains`, `crop`, `doc_id`) and upserts in batches. `python -m app.ingest` is the job; `ingest_skip_if_indexed` avoids accidental rebuilds.
+- **Search:** `POST /search` requires the caller's JWT, filters to `is_current=true` by default, supports language/domain/crop filters, returns `{status, best_score, results}` with `{doc_id, title, section, page, citation, text, effective_from, is_current}`, and answers `no_knowledge` when the best score is below `RAG_MIN_SCORE` (0.35). `include_superseded` is admin-only.
+- **Orchestrator:** a `knowledge` intent (pest, dose, subsidy, insurance, storage, etc.) routes to a new `knowledge` agent. It infers a domain, rejects a crop guide for a different crop, prefers the requested year, and returns only the best document (or up to three for admin history). The composer quotes the excerpt with a source label; market and order answers are unchanged. The RAG URL is `RAG_SERVICE_URL`; existing tests still build the graph without a knowledge client.
+- **Compose:** `rag-service` (internal 8083, knowledge mounted read-only) and a one-shot `ingest` job behind the `jobs` profile. Orchestrator waits for both data-service and rag-service.
+- **Verified live:** `ingest` stored 13 chunks with Gemini; health reports `chunks=13`. "What pests attack soybean and what is the recommended dose?" → Hindi soybean guide with page 1 citation. Hindi "सोयाबीन में कीट नियंत्रण के लिए क्या मात्रा है?" → same document answered in Hindi. "How much drip subsidy…2026?" → 2026 circular (55%, Rs 60,000 cap), not 2025. Admin S900 asking what April 2025 said → 2025 OCR text first (45%, Rs 55,000) labelled `(superseded)`, plus 2026. "My turmeric leaves have strange spots…" → `no_knowledge` (no turmeric guide), not a guessed dose. Hindi price regression still answers ₹4850 with `prices_latest.json`.
+- **Tests:** `test_rag_parsers.py` (12 documents, 11 readable + 1 OCR, freshness, Devanagari), `test_rag_chunker.py` (sections, pages, deterministic IDs, token budget), `test_rag_search.py` (current-only filter, admin history, low score), `test_orchestrator_knowledge.py` (intent routing, citation, admin year ordering, wrong-crop rejection, no-knowledge caveat). Full suite: 89 passed, 2 skipped.
+- **Open:** Q026-style personalised maths (`55% × Rs 60,000 × 3 = Rs 99,000`) is not composed yet; retrieval returns the right rates but the scheme agent follows in M7. No-source escalation text also waits for M9 safety/escalation.

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     fixed_now: str = "2026-12-01T21:30:00+05:30"
     data_service_url: str = "http://localhost:8082"
+    rag_service_url: str = "http://localhost:8083"
     confidence_min: float = 0.60
 
     @property

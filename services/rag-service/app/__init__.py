@@ -1,0 +1,1 @@
+"""KisanVaani document retrieval service."""

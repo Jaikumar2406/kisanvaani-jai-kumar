@@ -135,10 +135,13 @@ services:
       dockerfile: services/orchestrator/Dockerfile
     environment:
       DATA_SERVICE_URL: http://data-service:8082
+      RAG_SERVICE_URL: http://rag-service:8083
       FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
       CONFIDENCE_MIN: ${CONFIDENCE_MIN:-0.60}
     depends_on:
       data-service:
+        condition: service_healthy
+      rag-service:
         condition: service_healthy
     healthcheck:
       test:
@@ -146,6 +149,36 @@ services:
         - "python"
         - "-c"
         - "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8081/health').status==200 else sys.exit(1)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Document retrieval (internal only): parse, chunk, embed and search Qdrant.
+  rag-service:
+    build:
+      context: ./services/rag-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-change_me_jwt_secret}
+      FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
+      QDRANT_URL: http://qdrant:6333
+      KNOWLEDGE_DIR: /knowledge
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      RAG_EMBED_PROVIDER: ${RAG_EMBED_PROVIDER:-auto}
+      RAG_EMBED_MODEL: ${RAG_EMBED_MODEL:-gemini-embedding-001}
+      RAG_EMBED_DIM: ${RAG_EMBED_DIM:-768}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
+    volumes:
+      - ./knowledge:/knowledge:ro
+    depends_on:
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8083/health').status==200 else sys.exit(1)"
       interval: 10s
       timeout: 5s
       retries: 10
@@ -185,11 +218,24 @@ services:
       gateway:
         condition: service_healthy
 
-  # One-shot placeholder. Run with: docker compose --profile jobs run --rm ingest
+  # One-shot: build the Qdrant index. Run with:
+  # docker compose --profile jobs run --rm ingest
   ingest:
-    image: python:3.12-slim
+    build:
+      context: ./services/rag-service
     profiles: ["jobs"]
-    command: ["python", "-c", "print('ingest job placeholder (M5): documents into Qdrant')"]
+    command: ["python", "-m", "app.ingest", "--force"]
+    environment:
+      FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
+      QDRANT_URL: http://qdrant:6333
+      KNOWLEDGE_DIR: /knowledge
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      RAG_EMBED_PROVIDER: ${RAG_EMBED_PROVIDER:-auto}
+      RAG_EMBED_MODEL: ${RAG_EMBED_MODEL:-gemini-embedding-001}
+      RAG_EMBED_DIM: ${RAG_EMBED_DIM:-768}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
+    volumes:
+      - ./knowledge:/knowledge:ro
     depends_on:
       qdrant:
         condition: service_started

@@ -16,6 +16,15 @@ SUPPLY_WORDS = [
     "order", "orders", "delivery", "status", "stock", "depot", "booking", "cold storage",
     "ऑर्डर", "डिलीवरी", "स्टॉक", "डिपो", "స్టాక్", "ఆర్డర్", "డెలివరీ", "ஆர்டர்", "இருப்பு", "கிடங்கு",
 ]
+KNOWLEDGE_WORDS = [
+    "pest", "pests", "disease", "diseases", "spray", "dose", "dosage", "fungus", "insect",
+    "subsidy", "scheme", "schemes", "insurance", "claim", "claims", "loan", "kcc",
+    "storage", "store", "sowing", "seed rate", "fertiliser", "fertilizer", "irrigation",
+    "safety", "guideline", "guide", "policy", "eligibility", "documents", "apply",
+    "कीट", "रोग", "छिड़काव", "मात्रा", "दवा", "सब्सिडी", "योजना", "बीमा", "दावा",
+    "ऋण", "कर्ज", "भंडारण", "बुवाई", "खाद", "सिंचाई", "सुरक्षा", "दिशानिर्देश",
+    "कीड", "रोग", "फवारणी", "प्रमाण", "विमा", "अर्ज", "साठवण", "पेरणी", "खत",
+]
 
 COMMODITIES = {
     "soybean": ["soybean", "soya", "सोयाबीन"],
@@ -55,9 +64,15 @@ def understand(text: str, language_hint: str | None, identity: dict) -> dict:
     lowered = text.lower()
 
     intents: list[str] = []
-    if any(word in lowered for word in MARKET_WORDS):
+    has_market = any(word in lowered for word in MARKET_WORDS)
+    has_supply = any(word in lowered for word in SUPPLY_WORDS)
+    has_knowledge = any(word in lowered for word in KNOWLEDGE_WORDS)
+
+    if has_market:
         intents.append("market")
-    if any(word in lowered for word in SUPPLY_WORDS):
+    if has_knowledge:
+        intents.append("knowledge")
+    elif has_supply:
         intents.append("supply_chain")
 
     commodity = _first_match(text, COMMODITIES)
