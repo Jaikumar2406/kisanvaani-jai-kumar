@@ -5,7 +5,7 @@
 // work on a 360 px phone).
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Lang, LanguagePicker } from "./i18n";
@@ -47,6 +47,7 @@ export function useSession(applyProfile: (language: string | null | undefined) =
 
 const NAV: Record<string, { href: string; key: string }[]> = {
   farmer: [
+    { href: "/dashboard", key: "nav.dashboard" },
     { href: "/ask", key: "nav.ask" },
     { href: "/records", key: "nav.records" },
   ],
@@ -55,8 +56,20 @@ const NAV: Record<string, { href: string; key: string }[]> = {
     { href: "/officer", key: "nav.officer" },
   ],
   expert: [{ href: "/expert", key: "nav.expert" }],
-  admin: [{ href: "/ask", key: "nav.ask" }],
+  admin: [{ href: "/admin", key: "nav.admin" }],
 };
+
+function Brand() {
+  return (
+    <Link className="brand" href="/">
+      <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2l12 7v14l-12 7-12-7V9z" fill="currentColor" />
+        <path d="M16 8c-4 4-5 9-1 16 1-5 4-9 8-11-3 0-5 1-7 3 0-3 0-5 0-8z" fill="#c6f35c" />
+      </svg>
+      KisanVaani
+    </Link>
+  );
+}
 
 export function Header({
   title,
@@ -72,6 +85,7 @@ export function Header({
   t: T;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -80,29 +94,37 @@ export function Header({
 
   return (
     <header className="page-header">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <h1>{title}</h1>
-          <p className="muted">
-            {me ? `${me.role} · ${me.user_id}${me.district ? ` · ${me.district}` : ""}` : t("common.loading")}
-          </p>
-        </div>
-        <div className="row">
+      <div className="appbar">
+        <Brand />
+        {me ? (
+          <nav className="nav">
+            {(NAV[me.role] || []).map((item) => (
+              <Link key={item.href} href={item.href} className={pathname === item.href ? "active" : undefined}>
+                {t(item.key)}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+        <div className="appbar-tools">
           <LanguagePicker lang={lang} onChange={setLang} label={t("common.language")} />
-          <button type="button" className="secondary" onClick={logout}>
+          <button type="button" className="ghost" onClick={logout}>
             {t("common.log_out")}
           </button>
         </div>
       </div>
-      {me ? (
-        <nav className="nav">
-          {(NAV[me.role] || []).map((item) => (
-            <Link key={item.href} href={item.href}>
-              {t(item.key)}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      <div className="page-title">
+        <h1>{title}</h1>
+        <p className="muted">
+          {me ? (
+            <>
+              <span className="role-badge">{t(`role.${me.role}`)}</span> {me.user_id}
+              {me.district ? ` · ${me.district}` : ""}
+            </>
+          ) : (
+            t("common.loading")
+          )}
+        </p>
+      </div>
     </header>
   );
 }
@@ -139,19 +161,23 @@ export function RecordsView({
   records,
   t,
   onAsk,
+  kinds,
 }: {
   records: Records;
   t: T;
   onAsk?: (question: string) => void;
+  kinds?: string[];
 }) {
-  const [tab, setTab] = useState("orders");
-  const spec = RECORD_KINDS.find((kind) => kind.kind === tab) || RECORD_KINDS[0];
+  // The dashboard shows a subset (money); the records page shows every kind.
+  const specs = kinds ? RECORD_KINDS.filter((kind) => kinds.includes(kind.kind)) : RECORD_KINDS;
+  const [tab, setTab] = useState(specs[0].kind);
+  const spec = specs.find((kind) => kind.kind === tab) || specs[0];
   const rows = records[spec.kind] || [];
 
   return (
     <div>
       <div className="tabs" role="tablist">
-        {RECORD_KINDS.map((kind) => (
+        {specs.map((kind) => (
           <button
             key={kind.kind}
             type="button"

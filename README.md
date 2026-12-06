@@ -16,7 +16,8 @@ docker compose up -d --build --wait
 
 Or `make up` (macOS/Linux) / `.\scripts\dev.ps1 up` (Windows).
 
-- Web app: http://localhost:3000. API: http://localhost:8080 (`/health`, `/clock`).
+- Web app: http://localhost:3000 opens the landing page. **Sign in** asks "Who are you?": each role card (Farmer, Expert, Field officer, Admin) signs in with a demo account and opens that role's dashboard. API: http://localhost:8080 (`/health`, `/clock`).
+- **Screens:** farmer dashboard `/dashboard` (assistant by voice, text or photo; district weather; mandi prices for the farmer's crops; order tracking; loans, account, claims and subsidies; expert question status), `/ask`, `/records`; expert dashboard `/expert` (summary, queue, question detail with the assistant's draft and sources, reply in the farmer's language, resolve); officer view `/officer`; admin dashboard `/admin` (staff, document versions, safety events, ticket and data-quality counts; no farmer records).
 - Sign in with a farmer id (`F0001` … `F0040`) or a staff id (`S001` …, see `structured/staff.csv`) and the demo code from `.env` (`DEMO_OTP`, default `123456`). Farmers see the ask page and their records; experts see the ticket queue; field officers see their district.
 - On first start, two one-shot jobs run before the services: `seed` loads every table of the pack into Postgres under row-level security (cleaning recorded in [DATA_QUALITY.md](DATA_QUALITY.md)), and `ingest` parses, OCRs, chunks and embeds the 12 documents into Qdrant. Both finish in about a minute; restarts skip work already done.
 
@@ -91,7 +92,7 @@ Every pack row has the right behaviour. The remaining failures (missing citation
 - Mr, te and ta wording (answers, safety messages, UI) is machine-drafted and has **not** had native-speaker review.
 - Eval voice clips (49, every voice row) are synthesised with Sarvam, not recorded by farmers.
 - Photos are never stored; experts see the photo's description (the closed-list diagnosis) in the ticket question, not the photo. The diagnosis was tested on three public-domain photos, not on farmers' phone photos.
-- The admin screen (optional in the plan) is not built.
+- The landing page's images and fly-in video are hotlinked from the URLs in its design brief; without internet the landing shows its text on a plain background, and the app itself is unaffected.
 - Every screen (login, ask, records, expert queue and ticket, officer) was checked in headless Chrome at phone size (360 x 800, touch) and desktop size (1280 x 800): no sideways scrolling, text at least 13 px. It has not been tried on a physical low-end phone.
 
 ## Deliverables

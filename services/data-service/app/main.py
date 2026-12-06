@@ -10,7 +10,7 @@ import asyncio
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from common.models import Identity, ToolResult
@@ -247,3 +247,27 @@ def officer_farmer(farmer_id: str, identity: Identity = Depends(get_identity)) -
 def officer_tickets(identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "field_officer")
     return {"tickets": _run_as(identity, views.officer_tickets)}
+
+
+# --- P43: admin dashboard and safety events -----------------------------------
+
+class SafetyEventBody(BaseModel):
+    # Codes only: the question text never reaches this table.
+    stage: str = Field(pattern=r"^(input|output)$")
+    rule_id: str | None = Field(default=None, pattern=r"^S\d{2}$")
+    verdict: str = Field(pattern="^(" + "|".join(views.EVENT_VERDICTS) + ")$")
+    outcome: str | None = Field(default=None, pattern=r"^[a-z_]{1,32}$")
+    language: str | None = Field(default=None, pattern=r"^(en|hi|mr|te|ta|hi-en)$")
+
+
+@app.post("/events/safety", status_code=204, response_class=Response)
+def safety_event(body: SafetyEventBody, identity: Identity = Depends(get_identity)) -> Response:
+    _run_as(identity, lambda conn: views.record_safety_event(
+        conn, body.stage, body.rule_id, body.verdict, body.outcome, body.language))
+    return Response(status_code=204)
+
+
+@app.get("/admin/overview")
+def admin_overview(identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "admin")
+    return _run_as(identity, views.admin_overview)

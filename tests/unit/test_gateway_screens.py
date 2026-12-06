@@ -86,3 +86,31 @@ def test_not_found_upstream_stays_not_found(calls):
 
 def test_requests_need_a_login(calls):
     assert TestClient(gateway_main.app).get("/me/records").status_code == 401
+
+
+# --- P43 admin and the farmer dashboard feeds ---------------------------------
+
+ACCOUNTS["S900"] = {"role": "admin", "display_name_masked": "A*** U***", "district": None, "language": "en"}
+
+
+@pytest.mark.parametrize("user", ["F0036", "S101", "S008"])
+def test_only_the_admin_reaches_the_admin_overview(calls, user):
+    assert _client(user).get("/admin/overview").status_code == 403
+    assert calls == []
+
+
+def test_admin_overview_is_forwarded_with_the_admins_token(calls):
+    assert _client("S900").get("/admin/overview").status_code == 200
+    method, url, headers, _ = calls[0]
+    assert (method, url.rsplit("/", 2)[-2:]) == ("GET", ["admin", "overview"])
+    assert headers["Authorization"].startswith("Bearer ")
+
+
+def test_weather_uses_the_district_in_the_token_not_the_request(calls):
+    assert _client("F0036").get("/me/weather", params={"district": "Indore"}).status_code == 200
+    assert calls[0][1].endswith("/weather/Erode")
+
+
+def test_no_district_means_no_weather(calls):
+    assert _client("S101").get("/me/weather").status_code == 404
+    assert calls == []

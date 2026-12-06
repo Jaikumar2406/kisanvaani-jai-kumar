@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from .auth import issue_token, lookup_identity
 from .config import get_settings
 from .deps import COOKIE_NAME, get_claims, get_token
+from .events import record_safety
 from .health import check_postgres, check_redis
 from .photo import router as photo_router
 from .screens import router as screens_router
@@ -158,4 +159,6 @@ async def ask(
 
     if upstream.status_code >= 400:
         raise HTTPException(status_code=502, detail="upstream_error")
-    return JSONResponse(upstream.json())
+    answer = upstream.json()
+    await record_safety(answer, token)
+    return JSONResponse(answer)

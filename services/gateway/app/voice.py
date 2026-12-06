@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse, Response
 
 from .config import get_settings
 from .deps import get_claims, get_token
+from .events import record_safety
 
 router = APIRouter()
 
@@ -172,6 +173,7 @@ async def ask_voice(
             except redis.RedisError:
                 answer["audio_url"] = None
 
+    await record_safety(answer, token)
     return JSONResponse(answer)
 
 

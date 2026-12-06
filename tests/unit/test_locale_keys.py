@@ -85,3 +85,16 @@ def test_ask_about_this_questions_reach_the_right_agent(lang):
         question = messages[f"records.q.{kind}"].format(id="X1")
         intents = classify(question, None, {"role": "farmer", "district": "Indore"}).intents
         assert intent in intents, (lang, kind, question, intents)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_dashboard_shortcut_questions_reach_the_right_agent(lang):
+    from kv_orchestrator.intent import classify
+
+    messages = _load(lang)
+    farmer = {"role": "farmer", "district": "Indore"}
+    spray = classify(messages["dash.q.spray"], None, farmer)
+    assert "inputs" in spray.intents and spray.slots.get("date") == "2026-12-02", (lang, spray.intents, spray.slots)
+    price_question = messages["dash.q.price"].format(crop=messages["crop.soybean"], mandi="Indore")
+    price = classify(price_question, None, farmer)
+    assert "market" in price.intents and price.slots.get("crop") == "soybean", (lang, price_question, price.intents)

@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from .config import get_settings
 from .deps import get_claims, get_token
+from .events import record_safety
 
 router = APIRouter()
 
@@ -63,4 +64,6 @@ async def ask_photo(
         raise HTTPException(status_code=502, detail="upstream_error") from exc
     if upstream.status_code >= 400:
         raise HTTPException(status_code=502, detail="upstream_error")
-    return JSONResponse(upstream.json())
+    answer = upstream.json()
+    await record_safety(answer, get_token(request))
+    return JSONResponse(answer)

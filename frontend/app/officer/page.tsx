@@ -73,10 +73,15 @@ export default function OfficerPage() {
             {tickets.length === 0 ? <p className="muted">{t("tickets.empty")}</p> : null}
             <ul className="queue">
               {tickets.map((ticket) => (
-                <li key={ticket.ticket_ref}>
-                  <strong>{ticket.ticket_ref}</strong> · {ticket.farmer_id} · {t(`tickets.status.${ticket.status}`)} ·{" "}
-                  {ticket.domain}
-                  <div className="muted">{ticket.question}</div>
+                <li key={ticket.ticket_ref} className="queue-row">
+                  <span className="queue-head">
+                    <strong>{ticket.ticket_ref}</strong>
+                    <span className={`status-pill status-${ticket.status}`}>{t(`tickets.status.${ticket.status}`)}</span>
+                  </span>
+                  <span className="queue-meta">
+                    {ticket.farmer_id} · {ticket.domain}
+                  </span>
+                  <span className="queue-question">{ticket.question}</span>
                 </li>
               ))}
             </ul>

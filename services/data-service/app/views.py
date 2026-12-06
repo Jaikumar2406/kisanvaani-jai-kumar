@@ -191,3 +191,54 @@ def officer_farmer(conn, farmer_id: str) -> dict | None:
 def officer_tickets(conn) -> list[dict]:
     return [_ticket(row) for row in
             _rows(conn.execute(f"SELECT {TICKET_COLUMNS} FROM app.tickets ORDER BY created_at DESC"), TICKET_COLUMNS)]
+
+
+# --- P43: admin dashboard and safety events ----------------------------------
+
+STAFF_COLUMNS = "staff_id, name, role, district, domains, languages"
+DOCUMENT_COLUMNS = "doc_id, title, format, language, domain, version, effective_from, superseded_by, is_current"
+EVENT_COLUMNS = "created_at, stage, rule_id, verdict, outcome, language, detail_masked"
+# Verdicts worth recording (PASS is not); the event stores codes, never typed text.
+EVENT_VERDICTS = ("BLOCK", "ESCALATE", "REWRITE")
+
+
+def record_safety_event(conn, stage: str, rule_id: str | None, verdict: str, outcome: str | None,
+                        language: str | None) -> None:
+    """One row per non-pass safety verdict. Only codes are stored, never the question."""
+
+    detail = f"{stage}:{verdict}:{rule_id or '-'}"
+    conn.execute(
+        "INSERT INTO app.safety_events (stage, rule_id, verdict, outcome, language, detail_masked) "
+        "VALUES (%s, %s, %s, %s, %s, %s)",
+        (stage, rule_id, verdict, outcome, language, detail),
+    )
+
+
+def admin_overview(conn) -> dict:
+    """Staff, document versions, safety events and ticket counts; no farmer rows.
+
+    Tickets are only counted: their questions and context belong to farmers.
+    """
+
+    staff = _rows(conn.execute(f"SELECT {STAFF_COLUMNS} FROM app.staff ORDER BY staff_id"), STAFF_COLUMNS)
+    for row in staff:
+        row["domains"] = [part for part in (row.get("domains") or "").split("|") if part]
+        row["languages"] = [part for part in (row.get("languages") or "").split("|") if part]
+    documents = _rows(conn.execute(f"SELECT {DOCUMENT_COLUMNS} FROM app.documents ORDER BY domain, doc_id"),
+                      DOCUMENT_COLUMNS)
+    events = _rows(conn.execute(f"SELECT {EVENT_COLUMNS} FROM app.safety_events ORDER BY created_at DESC LIMIT 50"),
+                   EVENT_COLUMNS)
+    by_rule = [{"rule_id": rule, "verdict": verdict, "count": count} for rule, verdict, count in conn.execute(
+        "SELECT COALESCE(rule_id, '-'), verdict, count(*) FROM app.safety_events "
+        "GROUP BY 1, 2 ORDER BY 3 DESC, 1").fetchall()]
+    tickets = [{"status": status, "domain": domain, "count": count} for status, domain, count in conn.execute(
+        "SELECT status, domain, count(*) FROM app.tickets GROUP BY 1, 2 ORDER BY 1, 2").fetchall()]
+    issues = [{"issue": issue, "count": count} for issue, count in conn.execute(
+        "SELECT issue_type, count(*) FROM app.data_quality_issues GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()]
+    return {
+        "staff": staff,
+        "documents": documents,
+        "safety_events": {"recent": events, "by_rule": by_rule},
+        "tickets": tickets,
+        "data_quality": issues,
+    }

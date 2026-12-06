@@ -277,6 +277,37 @@ def load_table(
     return result
 
 
+DOCUMENT_COLUMNS = (
+    "doc_id", "path", "title", "format", "language", "domain", "state", "crop", "version",
+    "effective_from", "supersedes", "superseded_by", "publisher",
+)
+
+
+def load_documents(conn: psycopg.Connection, data_dir: Path) -> int:
+    """The document register for the admin screen (P43): one row per manifest entry.
+
+    A document is current unless another one supersedes it. Chunks live in Qdrant;
+    this table only lists versions.
+    """
+    manifest_path = data_dir / "knowledge" / "manifest.csv"
+    if not manifest_path.is_file():
+        return 0
+    with manifest_path.open("r", encoding="utf-8", newline="") as handle:
+        documents = list(csv.DictReader(handle))
+    rows = []
+    for doc in documents:
+        values = [(doc.get(column) or "").strip() or None for column in DOCUMENT_COLUMNS]
+        rows.append((*values, not (doc.get("superseded_by") or "").strip()))
+    with conn.cursor() as cur:
+        cur.execute("TRUNCATE app.documents")
+        cur.executemany(
+            f"INSERT INTO app.documents ({', '.join(DOCUMENT_COLUMNS)}, is_current) "
+            f"VALUES ({', '.join(['%s'] * (len(DOCUMENT_COLUMNS) + 1))})",
+            rows,
+        )
+    return len(rows)
+
+
 def load_chemical_aliases(conn: psycopg.Connection) -> int:
     """Derive lowercase alias rows from the pipe-separated chemicals.aliases."""
     with conn.cursor() as cur:
@@ -464,6 +495,7 @@ def main() -> None:
         run_sql_file(conn, SQL_DIR / "001_schema.sql")
         run_sql_file(conn, SQL_DIR / "002_rls.sql")
         run_sql_file(conn, SQL_DIR / "003_tickets.sql")
+        run_sql_file(conn, SQL_DIR / "004_admin.sql")
 
         with conn.cursor() as cur:
             cur.execute("TRUNCATE app.data_quality_issues RESTART IDENTITY")
@@ -477,6 +509,7 @@ def main() -> None:
             kept_counts[spec.table] = result.kept_count
 
         alias_count = load_chemical_aliases(conn)
+        document_count = load_documents(conn, data_dir)
         findings = run_quality_checks(conn, read_counts, kept_counts)
         findings.extend(run_external_checks(conn, data_dir))
 
@@ -484,6 +517,7 @@ def main() -> None:
         for table in sorted(read_counts):
             print(f"  {table}: {kept_counts[table]}/{read_counts[table]} kept")
         print(f"  ref.chemical_aliases: {alias_count}")
+        print(f"  app.documents: {document_count}")
         print(f"  data quality findings: {len(findings)}")
         for line in findings:
             print(f"    - {line}")

@@ -104,3 +104,27 @@ async def officer_farmer(farmer_id: str, request: Request, claims: dict = Depend
 async def officer_tickets(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
     _role(claims, "field_officer")
     return await _forward(request, "GET", "/officer/tickets")
+
+
+# --- farmer dashboard: weather and prices (public feeds, behind login) --------
+
+@router.get("/me/weather")
+async def my_weather(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    # The caller's own district from the verified token, never from the request.
+    district = claims.get("district")
+    if not district:
+        raise HTTPException(status_code=404, detail="not_found")
+    return await _forward(request, "GET", f"/weather/{district}")
+
+
+@router.get("/me/prices")
+async def my_prices(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    return await _forward(request, "GET", "/prices/latest")
+
+
+# --- admin (P43): system tables only, no farmer records -----------------------
+
+@router.get("/admin/overview")
+async def admin_overview(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    _role(claims, "admin")
+    return await _forward(request, "GET", "/admin/overview")

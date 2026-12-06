@@ -36,6 +36,7 @@ export default function ExpertPage() {
   const me = useSession(applyProfile);
   const [status, setStatus] = useState("");
   const [queue, setQueue] = useState<TicketRow[]>([]);
+  const [all, setAll] = useState<TicketRow[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [farmer, setFarmer] = useState<FarmerRecords | null>(null);
   const [reply, setReply] = useState("");
@@ -45,11 +46,25 @@ export default function ExpertPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadQueue = useCallback(() => {
-    fetch(`/api/expert/tickets${status ? `?status=${status}` : ""}`)
+    fetch("/api/expert/tickets")
       .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
-      .then((data) => setQueue(data.tickets as TicketRow[]))
+      .then((data) => {
+        const tickets = data.tickets as TicketRow[];
+        setAll(tickets);
+        setQueue(status ? tickets.filter((ticket) => ticket.status === status) : tickets);
+      })
       .catch(() => setError(t("common.request_failed")));
   }, [status, t]);
+
+  // The summary strip counts every ticket the expert can see (their domains only).
+  const openTickets = all.filter((ticket) => ticket.status === "open");
+  const oldest = openTickets.map((ticket) => ticket.created_at).sort()[0];
+  const byDomain = Object.entries(
+    openTickets.reduce<Record<string, number>>((counts, ticket) => {
+      counts[ticket.domain] = (counts[ticket.domain] || 0) + 1;
+      return counts;
+    }, {}),
+  );
 
   useEffect(loadQueue, [status]);
 
@@ -103,6 +118,26 @@ export default function ExpertPage() {
     <main>
       <div className="card wide">
         <Header title={t("expert.title")} me={me} lang={lang} setLang={setLang} t={t} />
+        <div className="stats">
+          <div className="stat">
+            <span className="stat-label">{t("expert.stat.open")}</span>
+            <strong className="stat-value">{openTickets.length}</strong>
+          </div>
+          <div className="stat">
+            <span className="stat-label">{t("expert.stat.answered")}</span>
+            <strong className="stat-value">{all.filter((ticket) => ticket.status === "answered").length}</strong>
+          </div>
+          <div className="stat">
+            <span className="stat-label">{t("expert.stat.oldest")}</span>
+            <strong className="stat-value small">{oldest ? oldest.slice(0, 10) : "–"}</strong>
+          </div>
+          <div className="stat">
+            <span className="stat-label">{t("expert.stat.domains")}</span>
+            <span className="stat-note">
+              {byDomain.length ? byDomain.map(([domain, count]) => `${domain} ${count}`).join(" · ") : "–"}
+            </span>
+          </div>
+        </div>
         <div className="row">
           {["", "open", "answered"].map((value) => (
             <button
@@ -128,8 +163,14 @@ export default function ExpertPage() {
                   className={detail?.ticket_ref === ticket.ticket_ref ? "queue-item active" : "queue-item"}
                   onClick={() => open(ticket.ticket_ref)}
                 >
-                  <strong>{ticket.ticket_ref}</strong> · {t(`tickets.status.${ticket.status}`)} · {ticket.domain}
-                  <span className="muted">{ticket.question}</span>
+                  <span className="queue-head">
+                    <strong>{ticket.ticket_ref}</strong>
+                    <span className={`status-pill status-${ticket.status}`}>{t(`tickets.status.${ticket.status}`)}</span>
+                  </span>
+                  <span className="queue-meta">
+                    {ticket.domain} · {ticket.reason_rule} · {ticket.language}
+                  </span>
+                  <span className="queue-question">{ticket.question}</span>
                 </button>
               </li>
             ))}
