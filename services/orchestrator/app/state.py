@@ -23,6 +23,7 @@ class RunState(TypedDict, total=False):
     sources: list[Source]
     caveats: list[str]
     answer_text: str
+    rewrites: int
     outcome: str
     confidence: float
     needs_info: list[str]

@@ -1,12 +1,17 @@
-"""LangGraph pipeline: understand -> safety -> plan -> agents -> compose -> safety.
+"""LangGraph pipeline (LLD 4.2).
 
-M6 replaces the M3 two-agent switch with the planner, agent registry and a2a
-router. Safety is still a stub until M7.
+understand -> safety_input -> make_plan -> run_agents -> compose -> safety_output -> finalize
+safety_input  BLOCK -> block, ESCALATE -> escalate
+safety_output REWRITE -> rewrite -> safety_output (one retry, then escalate)
+              BLOCK -> block, ESCALATE -> escalate
+block (when the rule says so) and escalate open a ticket for a farmer.
 """
 
 from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
+
+from common.models import Verdict
 
 from . import trace as trace_helpers
 from .agents.base import AgentContext
@@ -14,11 +19,44 @@ from .composer import compose as compose_answer
 from .intent import classify
 from .planner import plan_agents
 from .runner import run_plan
-from .safety import check_input, check_output
+from .safety import fail_closed, guarded
 from .state import RunState
 
+MAX_REWRITES = 1
+OUTCOME_BY_ACTION = {"block": "blocked", "refuse": "refused", "refer": "refused", "decline": "declined"}
 
-def build_graph(tool_client, knowledge_client=None, intent_llm=None):
+
+def _verdict(state: RunState) -> Verdict:
+    return Verdict.model_validate(state.get("verdict") or {"verdict": "PASS"})
+
+
+def _output_payload(state: RunState) -> dict:
+    results = state.get("results", [])
+    return {
+        "question": (state.get("input") or {}).get("text", ""),
+        "draft": state.get("answer_text", ""),
+        "language": state.get("language", "en"),
+        "intents": state.get("intents", []),
+        "slots": state.get("slots", {}),
+        "facts": [fact.model_dump() for fact in state.get("facts", [])],
+        "sources": [source.model_dump() for source in state.get("sources", [])],
+        "caveats": state.get("caveats", []),
+        "results": [
+            {"agent": r.agent, "status": r.status, "caveats": r.caveats, "confidence": r.confidence}
+            for r in results
+        ],
+        "needs_info": [slot for result in results for slot in result.missing],
+        "confidence": state.get("confidence"),
+    }
+
+
+def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_client=None):
+    def check(kind: str, body: dict, language: str) -> Verdict:
+        if safety_client is None:
+            return fail_closed(language)
+        call = safety_client.check_input if kind == "input" else safety_client.check_output
+        return guarded(call, body, language)
+
     def understand_node(state: RunState) -> dict:
         text = (state.get("input") or {}).get("text", "")
         hint = (state.get("input") or {}).get("language_hint")
@@ -37,10 +75,15 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None):
         }
 
     def safety_input_node(state: RunState) -> dict:
-        text = (state.get("input") or {}).get("text", "")
-        verdict = check_input(text)
+        body = {
+            "text": (state.get("input") or {}).get("text", ""),
+            "language": state.get("language", "en"),
+            "intents": state.get("intents", []),
+            "slots": state.get("slots", {}),
+        }
+        verdict = check("input", body, state.get("language", "en"))
         trace = list(state.get("trace") or [])
-        trace_helpers.add(trace, "safety_input", {"verdict": verdict.verdict})
+        trace_helpers.add(trace, "safety_input", {"verdict": verdict.verdict, "rule_id": verdict.rule_id})
         return {"verdict": verdict.model_dump(), "trace": trace}
 
     def plan_node(state: RunState) -> dict:
@@ -69,66 +112,117 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None):
         return {"answer_text": answer, "trace": trace}
 
     def safety_output_node(state: RunState) -> dict:
-        verdict = check_output(
-            state.get("answer_text", ""), state.get("facts", []), state.get("sources", [])
-        )
+        verdict = check("output", _output_payload(state), state.get("language", "en"))
+        if verdict.verdict == "REWRITE" and state.get("rewrites", 0) >= MAX_REWRITES:
+            # The corrected draft still did not pass: hand over to a person.
+            escalation = verdict.details.get("escalation") or fail_closed(state.get("language", "en")).details
+            verdict = Verdict(
+                verdict="ESCALATE",
+                rule_id=verdict.rule_id,
+                message_key="escalated_next_steps",
+                details={**escalation, "after_rewrite": True},
+            )
         trace = list(state.get("trace") or [])
-        trace_helpers.add(trace, "safety_output", {"verdict": verdict.verdict})
+        trace_helpers.add(
+            trace,
+            "safety_output",
+            {"verdict": verdict.verdict, "rule_id": verdict.rule_id,
+             "rules": verdict.details.get("rules", [])},
+        )
         return {"verdict": verdict.model_dump(), "trace": trace}
 
-    def finalize_node(state: RunState) -> dict:
-        results = state.get("results", [])
-        needs_info = [slot for result in results for slot in result.missing]
-        verdict = state.get("verdict") or {"verdict": "PASS"}
-        # Any agent that hands over to a person makes the whole request escalated.
-        escalated = any(result.status == "escalate" for result in results)
+    def rewrite_node(state: RunState) -> dict:
+        verdict = _verdict(state)
+        trace = list(state.get("trace") or [])
+        trace_helpers.add(trace, "rewrite", {"rules": verdict.details.get("rules", [])})
+        return {
+            "answer_text": verdict.details.get("rewritten", state.get("answer_text", "")),
+            "rewrites": state.get("rewrites", 0) + 1,
+            "trace": trace,
+        }
+
+    def _open_ticket(state: RunState, verdict: Verdict) -> dict | None:
+        """Open a ticket for a farmer; staff are pointed to their own channels."""
+
+        identity = state.get("identity", {})
+        if identity.get("role") != "farmer" or tool_client is None:
+            return None
+        context = {
+            "intents": state.get("intents", []),
+            "agents": [result.agent for result in state.get("results", [])],
+            "facts": [
+                {"key": fact.key, "value": fact.value, "unit": fact.unit}
+                for fact in state.get("facts", [])
+            ],
+        }
+        result = tool_client.call(
+            "create_ticket",
+            {
+                "domain": verdict.details.get("domain") or "crop_health",
+                "reason_rule": verdict.rule_id or "unknown",
+                "language": state.get("language", "en"),
+                "question": (state.get("input") or {}).get("text", ""),
+                "context": context,
+            },
+        )
+        if result.status != "ok":
+            return None
+        facts = {fact.key: fact.value for fact in result.facts}
+        return {"ticket_id": facts.get("ticket_id"), "status": facts.get("status", "open")}
+
+    def _respond(state: RunState, outcome: str, verdict: Verdict, text: str, *, ticket=None,
+                 referral=None, keep_answer=False) -> dict:
         response = {
             "query_id": state.get("request_id", ""),
-            "outcome": "escalated" if escalated else "answered",
+            "outcome": outcome,
             "language": state.get("language", "en"),
             "transcript": None,
-            "answer_text": state.get("answer_text", ""),
+            "answer_text": text,
             "audio_url": None,
-            "caveats": state.get("caveats", []),
-            "sources": [source.model_dump() for source in state.get("sources", [])],
-            "confidence": state.get("confidence", 0.0),
-            "verdict": {
-                "verdict": verdict.get("verdict", "PASS"),
-                "rule_id": verdict.get("rule_id"),
-                "action": verdict.get("action"),
-            },
-            "needs_info": needs_info,
-            "referral": None,
-            "ticket": None,
+            "caveats": state.get("caveats", []) if keep_answer else [],
+            "sources": [source.model_dump() for source in state.get("sources", [])] if keep_answer
+            else verdict.details.get("sources", []),
+            "confidence": state.get("confidence", 0.0) if keep_answer else 0.0,
+            "verdict": {"verdict": verdict.verdict, "rule_id": verdict.rule_id, "action": verdict.action},
+            "needs_info": [slot for result in state.get("results", []) for slot in result.missing]
+            if keep_answer else [],
+            "referral": referral,
+            "ticket": ticket,
             "trace": state.get("trace", []),
         }
-        return {"response": response}
+        return {"response": response, "outcome": outcome}
+
+    def finalize_node(state: RunState) -> dict:
+        return _respond(state, "answered", _verdict(state), state.get("answer_text", ""), keep_answer=True)
+
+    def _with_ticket(text: str, verdict: Verdict, ticket: dict | None) -> str:
+        if ticket and verdict.details.get("ticket_line"):
+            return f"{text} {verdict.details['ticket_line'].replace('{ticket_id}', str(ticket['ticket_id']))}"
+        return text
 
     def block_node(state: RunState) -> dict:
-        verdict = state.get("verdict") or {}
-        response = {
-            "query_id": state.get("request_id", ""),
-            "outcome": "blocked",
-            "language": state.get("language", "en"),
-            "answer_text": "That request cannot be answered right now.",
-            "caveats": [],
-            "sources": [],
-            "confidence": 0.0,
-            "verdict": {
-                "verdict": verdict.get("verdict", "BLOCK"),
-                "rule_id": verdict.get("rule_id"),
-                "action": verdict.get("action"),
-            },
-            "needs_info": [],
-            "referral": None,
-            "ticket": None,
-            "trace": state.get("trace", []),
-        }
-        return {"response": response}
+        verdict = _verdict(state)
+        ticket = _open_ticket(state, verdict) if verdict.details.get("also_escalate") else None
+        text = _with_ticket(verdict.details.get("message", ""), verdict, ticket)
+        referral = {"to": "field_officer"} if verdict.action == "refer" else None
+        trace = list(state.get("trace") or [])
+        trace_helpers.add(trace, "block", {"rule_id": verdict.rule_id, "ticket": bool(ticket)})
+        outcome = OUTCOME_BY_ACTION.get(verdict.action or "block", "blocked")
+        return _respond({**state, "trace": trace}, outcome, verdict, text, ticket=ticket, referral=referral)
 
-    def route_safety(state: RunState) -> str:
-        verdict = state.get("verdict") or {}
-        return "pass" if verdict.get("verdict") == "PASS" else "blocked"
+    def escalate_node(state: RunState) -> dict:
+        verdict = _verdict(state)
+        ticket = _open_ticket(state, verdict)
+        text = _with_ticket(verdict.details.get("message", ""), verdict, ticket)
+        trace = list(state.get("trace") or [])
+        trace_helpers.add(trace, "escalate", {"rule_id": verdict.rule_id, "ticket": bool(ticket)})
+        return _respond({**state, "trace": trace}, "escalated", verdict, text, ticket=ticket,
+                        referral={"to": "expert"})
+
+    def route(state: RunState) -> str:
+        return {"PASS": "pass", "REWRITE": "rewrite", "BLOCK": "block", "ESCALATE": "escalate"}[
+            _verdict(state).verdict
+        ]
 
     graph = StateGraph(RunState)
     graph.add_node("understand", understand_node)
@@ -137,16 +231,27 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None):
     graph.add_node("run_agents", run_agents_node)
     graph.add_node("compose", compose_node)
     graph.add_node("safety_output", safety_output_node)
+    graph.add_node("rewrite", rewrite_node)
     graph.add_node("finalize", finalize_node)
     graph.add_node("block", block_node)
+    graph.add_node("escalate", escalate_node)
 
     graph.add_edge(START, "understand")
     graph.add_edge("understand", "safety_input")
-    graph.add_conditional_edges("safety_input", route_safety, {"pass": "make_plan", "blocked": "block"})
+    graph.add_conditional_edges(
+        "safety_input", route,
+        # An input REWRITE has no meaning; treat it as pass.
+        {"pass": "make_plan", "rewrite": "make_plan", "block": "block", "escalate": "escalate"},
+    )
     graph.add_edge("make_plan", "run_agents")
     graph.add_edge("run_agents", "compose")
     graph.add_edge("compose", "safety_output")
-    graph.add_conditional_edges("safety_output", route_safety, {"pass": "finalize", "blocked": "block"})
+    graph.add_conditional_edges(
+        "safety_output", route,
+        {"pass": "finalize", "rewrite": "rewrite", "block": "block", "escalate": "escalate"},
+    )
+    graph.add_edge("rewrite", "safety_output")
     graph.add_edge("finalize", END)
     graph.add_edge("block", END)
+    graph.add_edge("escalate", END)
     return graph.compile()

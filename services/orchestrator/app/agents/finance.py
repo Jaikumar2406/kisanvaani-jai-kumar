@@ -68,6 +68,14 @@ def run(ctx: AgentContext) -> AgentResult:
             confidence=0.4,
         )
 
+    # A field officer may ask about a farmer by id; row-level security returns
+    # rows only for farmers in the officer's district (else safety refuses, S14).
+    if ctx.role == "field_officer" and ctx.slots.get("farmer_id"):
+        tool_result = ctx.tool("get_farmer_loans", {"farmer_id": ctx.slots["farmer_id"]})
+        if tool_result.status != "ok":
+            return AgentResult(agent="finance", status="cannot_answer", confidence=0.3)
+        return result_from_tool("finance", tool_result)
+
     if ctx.role != "farmer":
         return AgentResult(
             agent="finance",

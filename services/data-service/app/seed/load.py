@@ -463,6 +463,7 @@ def main() -> None:
         ensure_app_role(conn, app_password)
         run_sql_file(conn, SQL_DIR / "001_schema.sql")
         run_sql_file(conn, SQL_DIR / "002_rls.sql")
+        run_sql_file(conn, SQL_DIR / "003_tickets.sql")
 
         with conn.cursor() as cur:
             cur.execute("TRUNCATE app.data_quality_issues RESTART IDENTITY")

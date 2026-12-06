@@ -106,7 +106,19 @@ def get_latest_price(
             file="prices_latest.json",
             as_of=str(record.get("date") or "") or None,
         )
-        return _latest_result(record, source, district, fixed_today, stale_days)
+        result = _latest_result(record, source, district, fixed_today, stale_days)
+        # When the table holds the same day's modal price, the table confirms the feed.
+        if conn is not None and record.get("date"):
+            row = conn.execute(
+                "SELECT modal_price FROM market.mandi_prices WHERE lower(commodity) = lower(%s) "
+                "AND lower(mandi) = lower(%s) AND date = %s",
+                (commodity, record.get("mandi") or district, record["date"]),
+            ).fetchone()
+            if row and _as_float(row[0]) == _as_float(record.get("modal_price")):
+                result.sources.append(
+                    Source(type="table", name="mandi_prices", file="mandi_prices.csv", as_of=str(record["date"]))
+                )
+        return result
 
     if conn is None:
         return ToolResult(status="not_listed", caveats=[f"no price for {commodity} in {district}"])

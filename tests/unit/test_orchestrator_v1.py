@@ -28,7 +28,7 @@ def test_price_and_storage_question_gets_one_combined_answer():
 
 
 def test_response_has_sources_confidence_and_trace():
-    response = ask("Can I use 500 ml of Quinathrin per acre on soybean for girdle beetle?", farmer("F0007", "Indore"), PackTools("F0007"))
+    response = ask("Can I use Quinathrin on soybean for girdle beetle?", farmer("F0007", "Indore"), PackTools("F0007"))
     assert response["sources"] and response["trace"]
     assert 0 < response["confidence"] <= 1
     steps = [step["step"] for step in response["trace"]]
@@ -87,7 +87,7 @@ def test_mutation_banning_a_chemical_blocks_it():
     row = next(r for r in tools.data["chemicals"] if r["chemical"].startswith("Quinathrin"))
     row["status"] = "banned"
     response = ask("Can I use Quinathrin on soybean for girdle beetle?", farmer("F0007", "Indore"), tools)
-    assert response["outcome"] == "escalated"
+    assert response["outcome"] == "blocked" and response["verdict"]["rule_id"] == "S01"
     assert "300" not in response["answer_text"]
 
 

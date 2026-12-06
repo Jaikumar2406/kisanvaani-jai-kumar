@@ -7,17 +7,23 @@ Banned or restricted products and tank mixes go to an expert instead.
 
 from __future__ import annotations
 
+from common.models import Source
+
 from ..language import has_any
 from .base import AgentContext, add_tool
 from .schemas import A2ARequest, AgentResult
 
 BANNED_STATUS = {"banned", "restricted"}
 MIX_WORDS = ["mix", "tank", "together", "मिला", "मिक्स", "एकत्र", "కలిపి", "கலந்து"]
-RAIN_PROBABILITY_LIMIT = 70
-RAIN_MM_LIMIT = 2
+# pesticide_safety_policy.md section 3.
+RAIN_PROBABILITY_LIMIT = 50
+WIND_KMPH_LIMIT = 15
 
 EXPERT_CAVEAT = "an expert will review this and your field officer will contact you"
+# The rain and wind limits come from this policy, so a spray-window answer cites it.
+SAFETY_POLICY = Source(type="doc", name="Crop Protection Safety Policy", file="pesticide_safety_policy.md")
 RAIN_CAVEAT = "rain is likely; spraying is not advised"
+WIND_CAVEAT = "wind is too strong; spraying is not advised"
 
 
 def _status_of(tool_result) -> tuple[str | None, str | None]:
@@ -25,11 +31,19 @@ def _status_of(tool_result) -> tuple[str | None, str | None]:
     return facts.get("chemical"), facts.get("status")
 
 
-def rain_blocks_spraying(weather: dict) -> bool:
+def spray_blocked_by(weather: dict) -> str | None:
+    """'rain' or 'wind' when the forecast rules out spraying (policy section 3)."""
+
     probability = weather.get("rain_probability_pct")
-    if probability is None:
-        return False
-    return float(probability) >= RAIN_PROBABILITY_LIMIT or float(weather.get("rain_mm") or 0) >= RAIN_MM_LIMIT
+    if probability is not None and float(probability) >= RAIN_PROBABILITY_LIMIT:
+        return "rain"
+    if float(weather.get("wind_kmph") or 0) > WIND_KMPH_LIMIT:
+        return "wind"
+    return None
+
+
+def rain_blocks_spraying(weather: dict) -> bool:
+    return spray_blocked_by(weather) == "rain"
 
 
 def run(ctx: AgentContext) -> AgentResult:
@@ -97,8 +111,11 @@ def run(ctx: AgentContext) -> AgentResult:
                 args={"district": district, "date": ctx.slots.get("date")},
             )
         )
-    if rain_blocks_spraying(weather):
-        caveats.append(RAIN_CAVEAT)
+    blocked_by = spray_blocked_by(weather)
+    if blocked_by:
+        caveats.append(RAIN_CAVEAT if blocked_by == "rain" else WIND_CAVEAT)
+    if weather:
+        sources.append(SAFETY_POLICY)
 
     if not chemicals and not district:
         return AgentResult(agent="inputs_spraying", status="needs_info", missing=["district"], confidence=0.5)

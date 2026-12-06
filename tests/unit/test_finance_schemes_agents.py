@@ -64,7 +64,9 @@ def test_loan_advice_and_waivers_escalate_to_the_field_officer():
     for question in ("किस्त भरने के लिए साहूकार से कर्ज़ ले लूँ क्या?", "Can you waive my overdue interest?"):
         tools = PackTools("F0001")
         response = ask(question, farmer("F0001", "Indore"), tools)
-        assert response["outcome"] == "escalated"
+        # Since M7 the input gate refuses and refers (S08) before any agent runs.
+        assert response["outcome"] == "refused"
+        assert response["referral"] == {"to": "field_officer"}
         assert "field officer" in response["answer_text"]
         assert tools.calls == []
 
@@ -100,3 +102,10 @@ def test_subsidy_money_question_is_not_a_ledger_question():
     assert "get_my_ledger" not in tools.tools_called()
     for token in ("approved", "66000", "installation"):
         assert token in response["answer_text"]
+
+
+def test_personal_subsidy_states_only_the_farmers_rate():
+    knowledge = FakeKnowledge([DRIP_2026])
+    response = ask("How much drip subsidy can I get for my 3 acres?", farmer("F0023", "Warangal"), PackTools("F0023"), knowledge)
+    assert "99000" in response["answer_text"] and "45%" not in response["answer_text"]
+    assert "Circular 2026/DRIP/11" in response["answer_text"]  # still cited

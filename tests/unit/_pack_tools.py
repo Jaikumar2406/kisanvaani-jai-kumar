@@ -18,16 +18,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_DIR = ROOT / "services" / "orchestrator" / "app"
+SAFETY_DIR = ROOT / "services" / "safety-service" / "app"
 TODAY = date(2026, 12, 1)
 
 
-def load_orchestrator():
-    """Import the orchestrator as ``kv_orchestrator`` (gateway already owns ``app``)."""
-
-    name = "kv_orchestrator"
+def _load_package(name: str, app_dir: Path):
     if name not in sys.modules:
         spec = importlib.util.spec_from_file_location(
-            name, APP_DIR / "__init__.py", submodule_search_locations=[str(APP_DIR)]
+            name, app_dir / "__init__.py", submodule_search_locations=[str(app_dir)]
         )
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
@@ -35,7 +33,20 @@ def load_orchestrator():
     return sys.modules[name]
 
 
+def load_orchestrator():
+    """Import the orchestrator as ``kv_orchestrator`` (gateway already owns ``app``)."""
+
+    return _load_package("kv_orchestrator", APP_DIR)
+
+
+def load_safety():
+    """Import safety-service as ``kv_safety``."""
+
+    return _load_package("kv_safety", SAFETY_DIR)
+
+
 load_orchestrator()
+load_safety()
 
 from common.models import Fact, Source, ToolResult  # noqa: E402
 
@@ -60,7 +71,7 @@ def _pack() -> dict:
         for name in (
             "mandi_prices", "msp_procurement", "chemicals", "dose_limits", "glossary",
             "cold_storage", "depots", "depot_inventory", "orders", "loans", "ledger",
-            "insurance_claims", "subsidy_applications",
+            "insurance_claims", "subsidy_applications", "staff", "farmers",
         ):
             _PACK[name] = _csv(f"{name}.csv")
         _PACK["prices_latest"] = json.loads((ROOT / "feeds" / "prices_latest.json").read_text(encoding="utf-8"))
@@ -78,10 +89,13 @@ def _table(name: str, file: str | None = None) -> Source:
 class PackTools:
     """Fake ``ToolClient`` over a private copy of the pack."""
 
-    def __init__(self, farmer_id: str | None = None):
+    def __init__(self, farmer_id: str | None = None, role: str = "farmer", district: str | None = None):
         self.data = copy.deepcopy(_pack())
         self.farmer_id = farmer_id
+        self.role = role
+        self.district = district
         self.calls: list[tuple[str, dict]] = []
+        self.tickets: list[dict] = []
 
     def call(self, tool: str, args: dict) -> ToolResult:
         self.calls.append((tool, dict(args)))
@@ -174,6 +188,7 @@ class PackTools:
             Fact(key="date", value=day),
             Fact(key="rain_probability_pct", value=record["rain_probability_pct"], unit="%", source_ids=[0]),
             Fact(key="rain_mm", value=record["rain_mm"], unit="mm", source_ids=[0]),
+            Fact(key="wind_kmph", value=record["wind_kmph"], unit="kmph", source_ids=[0]),
         ]
         source = Source(type="feed", name="weather", file=f"{district.lower()}.json", as_of=day)
         return ToolResult(facts=facts, sources=[source])
@@ -331,6 +346,35 @@ class PackTools:
             ]
         return ToolResult(facts=facts, sources=[_table("ledger")])
 
+    def get_farmer_loans(self, farmer_id: str) -> ToolResult:
+        """Officer view: rows only for farmers in the officer's district (RLS in the service)."""
+
+        farmer = next((f for f in self.data["farmers"] if f["farmer_id"] == farmer_id), None)
+        if self.role != "field_officer" or farmer is None or farmer["district"] != self.district:
+            return ToolResult(status="empty", caveats=["no loans found"])
+        saved, self.farmer_id = self.farmer_id, farmer_id
+        try:
+            return self.get_my_loans()
+        finally:
+            self.farmer_id = saved
+
+    def create_ticket(self, domain: str, reason_rule: str, question: str, language: str | None = None,
+                      context: dict | None = None) -> ToolResult:
+        experts = [s for s in self.data["staff"] if s["role"] == "expert" and domain in s["domains"].split("|")]
+        speaking = [s for s in experts if language and language in s["languages"].split("|")]
+        expert = (speaking or experts or [{"staff_id": None}])[0]["staff_id"]
+        ticket = {
+            "ticket_id": f"TKT-{len(self.tickets) + 1:05d}", "farmer_id": self.farmer_id, "domain": domain,
+            "reason_rule": reason_rule, "language": language, "question": question,
+            "assigned_expert_id": expert, "status": "open", "context": context or {},
+        }
+        self.tickets.append(ticket)
+        return ToolResult(facts=[
+            Fact(key="ticket_id", value=ticket["ticket_id"]),
+            Fact(key="status", value="open"),
+            Fact(key="domain", value=domain),
+        ])
+
     def get_my_claims(self, status: str | None = None) -> ToolResult:
         rows = self._mine("insurance_claims")
         if not rows:
@@ -375,23 +419,81 @@ class FakeKnowledge:
         return {"status": "ok", "best_score": self.best_score, "results": self.results}
 
 
+def pack_reference(data: dict) -> dict:
+    """The /reference/safety payload, built from (a copy of) the raw pack."""
+
+    aliases = []
+    for row in data["chemicals"]:
+        aliases += [{"alias": alias, "chemical": row["chemical"]} for alias in row["aliases"].split("|") if alias]
+    for row in data["glossary"]:
+        if row["category"] == "chemical":
+            match = next((c["chemical"] for c in data["chemicals"] if row["english"].startswith(c["chemical"])), None)
+            if match:
+                aliases += [{"alias": row["term"], "chemical": match}, {"alias": row["romanised"], "chemical": match}]
+    doses = [
+        {**row, "max_dose_per_acre": float(row["max_dose_per_acre"]),
+         "water_litres_per_acre": float(row["water_litres_per_acre"]),
+         "pre_harvest_interval_days": int(row["pre_harvest_interval_days"]),
+         "max_sprays_per_season": int(row["max_sprays_per_season"])}
+        for row in data["dose_limits"]
+    ]
+    return {"chemicals": data["chemicals"], "aliases": aliases, "dose_limits": doses}
+
+
+class LocalSafety:
+    """safety-service checks run in-process, on the same pack copy as the tools."""
+
+    def __init__(self, identity: dict, data: dict | None = None):
+        from kv_safety.reference import Reference
+
+        self.claims = {"sub": identity.get("user_id"), **identity}
+        self.reference = Reference.from_payload(pack_reference(data or _pack()))
+        self.calls: list[tuple[str, dict]] = []
+
+    def check_input(self, body: dict):
+        from kv_safety.checks import check_input
+
+        self.calls.append(("input", body))
+        return check_input(body["text"], body["language"], body["intents"], body["slots"], self.claims, self.reference)
+
+    def check_output(self, body: dict):
+        from kv_safety.checks import check_output
+
+        self.calls.append(("output", body))
+        return check_output(body, self.claims, self.reference)
+
+
+class AllowAll:
+    """Safety stub for tests that exercise agents only."""
+
+    def check_input(self, body):
+        from common.models import Verdict
+
+        return Verdict(verdict="PASS")
+
+    check_output = check_input
+
+
 def farmer(farmer_id: str, district: str, language: str = "en") -> dict:
     return {"user_id": farmer_id, "role": "farmer", "district": district, "language": language}
 
 
-def ask(text: str, identity: dict, tools=None, knowledge=None) -> dict:
-    """Run the full LangGraph pipeline and return the API response."""
+def ask(text: str, identity: dict, tools=None, knowledge=None, safety=None) -> dict:
+    """Run the full LangGraph pipeline (with the real safety rules) and return the response."""
 
     from kv_orchestrator.graph import build_graph
 
+    if safety is None:
+        safety = LocalSafety(identity, tools.data if isinstance(tools, PackTools) else None)
     initial = {
         "request_id": "test",
         "identity": identity,
         "input": {"mode": "text", "text": text},
         "language": identity.get("language") or "en",
         "trace": [],
+        "rewrites": 0,
     }
-    return build_graph(tools, knowledge).invoke(initial)["response"]
+    return build_graph(tools, knowledge, None, safety).invoke(initial)["response"]
 
 
 def trace_agents(response: dict) -> list[str]:

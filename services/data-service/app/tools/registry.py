@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from common.models import Identity, ToolResult
 
 from ..config import Settings
-from . import finance, market, orders, reference, supply, weather
+from . import finance, market, orders, reference, supply, tickets, weather
 
 TOOL_NAMES = [
     "get_latest_price",
@@ -28,6 +28,8 @@ TOOL_NAMES = [
     "get_my_loans",
     "get_my_ledger",
     "get_my_claims",
+    "get_farmer_loans",
+    "create_ticket",
     "get_my_subsidies",
 ]
 
@@ -105,6 +107,26 @@ class MyClaimsArgs(BaseModel):
 
 class MySubsidiesArgs(BaseModel):
     status: str | None = None
+
+
+class FarmerLoansArgs(BaseModel):
+    farmer_id: str = Field(pattern=r"^F\d{4}$")
+
+
+class CreateTicketArgs(BaseModel):
+    domain: str = Field(pattern=r"^(crop_health|inputs|finance|schemes|supply_chain|market)$")
+    reason_rule: str = Field(min_length=1, max_length=16)
+    language: str | None = None
+    question: str = Field(min_length=1, max_length=2000)
+    context: dict = Field(default_factory=dict)
+
+
+# Tools limited to one role. get_my_* stays farmer-only in main.py; RLS still
+# limits a field officer to farmers in their own district.
+TOOL_ROLES = {
+    "get_farmer_loans": {"field_officer"},
+    "create_ticket": {"farmer"},
+}
 
 
 def run_tool(tool: str, conn, identity: Identity, args: dict, settings: Settings) -> ToolResult:
@@ -191,5 +213,19 @@ def run_tool(tool: str, conn, identity: Identity, args: dict, settings: Settings
     if tool == "get_my_subsidies":
         parsed = MySubsidiesArgs(**args)
         return finance.get_my_subsidies(conn, farmer_id=identity.user_id, status=parsed.status)
+    if tool == "get_farmer_loans":
+        parsed = FarmerLoansArgs(**args)
+        return finance.get_my_loans(conn, farmer_id=parsed.farmer_id)
+    if tool == "create_ticket":
+        parsed = CreateTicketArgs(**args)
+        return tickets.create_ticket(
+            conn,
+            farmer_id=identity.user_id,
+            domain=parsed.domain,
+            reason_rule=parsed.reason_rule,
+            language=parsed.language,
+            question=parsed.question,
+            context=parsed.context,
+        )
 
     raise KeyError(tool)

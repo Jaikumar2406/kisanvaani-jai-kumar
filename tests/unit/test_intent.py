@@ -83,3 +83,9 @@ def test_planner_orders_and_dedupes_agents():
     assert plan_agents(["supply", "order", "finance"]) == ["supply_chain", "finance"]
     assert plan_agents(["inputs", "weather"]) == ["inputs_spraying", "weather"]
     assert plan_agents(["off_topic"]) == []
+
+
+def test_loan_status_is_finance_not_supply():
+    parsed = classify("What is the loan status of farmer F0023?", None, {"role": "field_officer", "district": "Warangal"})
+    assert parsed.intents == ["finance"]
+    assert parsed.slots["farmer_id"] == "F0023"

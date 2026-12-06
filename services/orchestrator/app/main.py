@@ -11,6 +11,7 @@ from .config import get_settings
 from .graph import build_graph
 from .intent import GeminiClient
 from .knowledge_client import KnowledgeClient
+from .safety import SafetyClient
 from .tools_client import ToolClient
 
 app = FastAPI(title="KisanVaani Orchestrator", version="0.1.0")
@@ -40,7 +41,8 @@ def run(body: RunRequest, authorization: str | None = Header(default=None)) -> d
         if settings.gemini_api_key
         else None
     )
-    graph = build_graph(tool_client, knowledge_client, intent_llm)
+    safety_client = SafetyClient(settings.safety_service_url, token)
+    graph = build_graph(tool_client, knowledge_client, intent_llm, safety_client)
 
     initial = {
         "request_id": uuid.uuid4().hex,
@@ -56,6 +58,7 @@ def run(body: RunRequest, authorization: str | None = Header(default=None)) -> d
         "sources": [],
         "caveats": [],
         "trace": [],
+        "rewrites": 0,
     }
     final = graph.invoke(initial)
     return final["response"]

@@ -19,7 +19,8 @@ from .config import get_settings
 from .db import connect, with_identity
 from .deps import get_identity
 from .feeds import FeedConnector
-from .tools.registry import TOOL_NAMES, run_tool
+from .tools import tickets
+from .tools.registry import TOOL_NAMES, TOOL_ROLES, run_tool
 
 app = FastAPI(title="KisanVaani Data Service", version="0.2.0")
 
@@ -98,6 +99,8 @@ def call_tool(
         raise HTTPException(status_code=404, detail="unknown tool")
     if tool.startswith("get_my_") and identity.role != "farmer":
         raise HTTPException(status_code=403, detail="forbidden_role")
+    if tool in TOOL_ROLES and identity.role not in TOOL_ROLES[tool]:
+        raise HTTPException(status_code=403, detail="forbidden_role")
 
     settings = get_settings()
     conn = connect(settings)
@@ -111,3 +114,49 @@ def call_tool(
             return run_tool(tool, conn, identity, body.args, settings)
     finally:
         conn.close()
+
+
+def _run_as(identity: Identity, work):
+    settings = get_settings()
+    conn = connect(settings)
+    try:
+        with with_identity(conn, role=identity.role, user_id=identity.user_id, district=identity.district):
+            return work(conn)
+    finally:
+        conn.close()
+
+
+# Safety reference (M7): the cleaned chemical, alias and dose tables for the
+# safety-service. Public reference data, but still behind a valid JWT.
+@app.get("/reference/safety")
+def safety_reference(identity: Identity = Depends(get_identity)) -> dict:
+    def work(conn):
+        chemicals = conn.execute("SELECT chemical, type, status FROM ref.chemicals ORDER BY chemical").fetchall()
+        aliases = conn.execute("SELECT alias_norm, chemical FROM ref.chemical_aliases ORDER BY alias_norm").fetchall()
+        doses = conn.execute(
+            "SELECT chemical, crop, target, max_dose_per_acre, dose_unit, water_litres_per_acre, "
+            "pre_harvest_interval_days, max_sprays_per_season, do_not_spray_if_rain_within_hours "
+            "FROM ref.dose_limits ORDER BY chemical, crop, target"
+        ).fetchall()
+        return {
+            "chemicals": [{"chemical": c, "type": t, "status": s} for c, t, s in chemicals],
+            "aliases": [{"alias": a, "chemical": c} for a, c in aliases],
+            "dose_limits": [
+                {
+                    "chemical": row[0], "crop": row[1], "target": row[2],
+                    "max_dose_per_acre": float(row[3]), "dose_unit": row[4],
+                    "water_litres_per_acre": float(row[5]) if row[5] is not None else None,
+                    "pre_harvest_interval_days": row[6], "max_sprays_per_season": row[7],
+                    "do_not_spray_if_rain_within_hours": row[8],
+                }
+                for row in doses
+            ],
+        }
+
+    return _run_as(identity, work)
+
+
+# Own escalation tickets with expert replies (GET /me/tickets at the gateway).
+@app.get("/me/tickets")
+def my_tickets(identity: Identity = Depends(get_identity)) -> dict:
+    return {"tickets": _run_as(identity, tickets.list_my_tickets)}

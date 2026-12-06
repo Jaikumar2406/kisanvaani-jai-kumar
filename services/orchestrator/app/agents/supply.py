@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from common.models import Source
+
 from ..language import has_any
 from .base import AgentContext, result_from_tool
 from .schemas import AgentResult
@@ -19,6 +21,8 @@ DEPOT_WORDS = ["depot", "डिपो", "డిపో", "கிடங்கு"]
 STOCK_WORDS = ["stock", "available", "स्टॉक", "उपलब्ध", "ఉన్నాయి", "இருப்பு"]
 
 BOOKING_CAVEAT = "the assistant cannot confirm a booking; your field officer can book it for you"
+# Booking rules (minimum, advance, who books) come from this policy.
+BOOKING_POLICY = Source(type="doc", name="Cold Storage Booking Policy", file="cold_storage_booking_policy.md")
 
 
 def _with_booking_caveat(result: AgentResult, text: str) -> AgentResult:
@@ -50,6 +54,8 @@ def run(ctx: AgentContext) -> AgentResult:
         if crop:
             args["crop"] = crop
         result = result_from_tool("supply_chain", ctx.tool("get_cold_storage", args))
+        if result.status == "ok":
+            result.sources.append(BOOKING_POLICY)
         return _with_booking_caveat(result, text)
 
     # "Has my DAP order come?" is an order question; "when will DAP reach the depot?" is stock.

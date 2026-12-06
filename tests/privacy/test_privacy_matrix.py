@@ -105,13 +105,31 @@ def test_admin_cannot_read_farmer_tables(conn):
             assert _count(conn, table) == 0, table
 
 
+@contextmanager
+def without_live_tickets(conn):
+    """Hide tickets the running app has opened (M7), then restore them.
+
+    Expert access depends on open tickets, so these tests must not depend on
+    what is in the database; the savepoint is always rolled back.
+    """
+
+    with conn.transaction(force_rollback=True):
+        conn.execute("DELETE FROM app.tickets")
+        yield conn
+
+
 def test_expert_without_a_ticket_sees_no_private_rows(conn):
-    with as_role(conn, "expert", "S101", domains="crop_health,inputs"):
+    with without_live_tickets(conn), as_role(conn, "expert", "S101", domains="crop_health,inputs"):
         assert _count(conn, "farmer.farmers") == 0
         assert _count(conn, "farmer.orders") == 0
 
 
 def test_expert_with_open_ticket_sees_only_that_farmer(conn):
+    with without_live_tickets(conn):
+        _expert_with_open_ticket_sees_only_that_farmer(conn)
+
+
+def _expert_with_open_ticket_sees_only_that_farmer(conn):
     ticket_id = conn.execute(
         "INSERT INTO app.tickets (farmer_id, domain, reason_rule, language, status) "
         "VALUES ('F0001', 'crop_health', 'P16-test', 'en', 'open') RETURNING ticket_id"

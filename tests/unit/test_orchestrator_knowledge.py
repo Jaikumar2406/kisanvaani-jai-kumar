@@ -28,6 +28,17 @@ from kv_orchestrator.graph import build_graph  # noqa: E402
 from kv_orchestrator.understand import understand  # noqa: E402
 
 
+class AllowAll:
+    """These tests cover retrieval; the safety rules have their own tests."""
+
+    def check_input(self, body):
+        from common.models import Verdict
+
+        return Verdict(verdict="PASS")
+
+    check_output = check_input
+
+
 class FakeToolClient:
     def call(self, tool, args):
         raise AssertionError("market tools must not run for advisory questions")
@@ -83,7 +94,7 @@ def _run(text, knowledge, role="farmer"):
         "caveats": [],
         "trace": [],
     }
-    return build_graph(FakeToolClient(), knowledge).invoke(initial)["response"]
+    return build_graph(FakeToolClient(), knowledge, safety_client=AllowAll()).invoke(initial)["response"]
 
 
 def test_pest_question_is_not_mistaken_for_a_price_question():

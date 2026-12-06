@@ -104,6 +104,17 @@ def run(ctx: AgentContext) -> AgentResult:
                 add_tool(facts, sources, lookup)
                 hints |= _tokens(" ".join(str(f.value) for f in lookup.facts if f.key in ("english", "romanised")))
 
+    # Policy section 5: if the problem is not clear, recommend nothing and ask an expert.
+    if not crop:
+        return AgentResult(
+            agent="crop_health",
+            status="escalate",
+            facts=facts,
+            sources=sources,
+            caveats=["uncertain_diagnosis", "the crop or problem is not clear; an expert will review it"],
+            confidence=0.0,
+        )
+
     if ctx.knowledge_client is None:
         return AgentResult(
             agent="crop_health",

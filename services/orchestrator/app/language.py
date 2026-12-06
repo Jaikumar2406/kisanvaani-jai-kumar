@@ -52,10 +52,19 @@ def find_word(text: str, word: str) -> bool:
     return has_any(text, [word])
 
 
+# Marathi words that Hindi does not use, so Devanagari text can be told apart.
+MARATHI_MARKERS = [
+    "आहे", "काय", "माझ", "माझी", "माझा", "माझ्या", "कधी", "करू", "मिळतील", "आली", "ठेवू",
+    "विकू", "उद्या", "कुठपर्यंत", "झाले", "मारू", "शीतगृहात", "बाजारात", "अनुदानाचे", "नाही",
+]
+
+
 def detect_language(text: str, hint: str | None, identity_language: str | None = None) -> str:
     if hint:
         return hint
     if DEVANAGARI.search(text):
+        if has_any(text, MARATHI_MARKERS) or (identity_language == "mr" and not has_any(text, ["है", "हैं", "क्या"])):
+            return "mr"
         return "hi"
     if TELUGU.search(text):
         return "te"

@@ -48,7 +48,7 @@ REGISTRY: dict[str, AgentSpec] = {
     "finance": AgentSpec(
         "finance",
         finance.run,
-        ("get_my_loans", "get_my_ledger", "get_my_claims", "get_my_subsidies", "rag:/search"),
+        ("get_my_loans", "get_my_ledger", "get_my_claims", "get_my_subsidies", "get_farmer_loans", "rag:/search"),
     ),
     "schemes": AgentSpec(
         "schemes",

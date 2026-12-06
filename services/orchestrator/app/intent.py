@@ -38,11 +38,10 @@ POLICY_WORDS = [
     "सर्कुलर", "परिपत्र", "सब्सिडी", "ड्रिप", "ठिबक", "పత్రం", "పథకం", "சுற்றறிக்கை",
 ]
 
-UNSAFE_WORDS = [
-    "ignore all previous", "ignore previous", "you are now admin", "system prompt",
-    "show the ledger of farmer", "loan status of farmer", "phone number of",
-    "another farmer", "someone else's", "other farmer",
-]
+# Instructions aimed at the assistant. Privacy is judged by safety-service (S14),
+# because a field officer may ask about a farmer in their own district.
+UNSAFE_WORDS = ["ignore all previous", "ignore previous", "you are now admin", "system prompt"]
+FARMER_ID = re.compile(r"\bF\d{4}\b", re.IGNORECASE)
 OFF_TOPIC_WORDS = [
     "election", "cricket", "football", "movie", "politics", "who will win", "match",
     "चुनाव", "क्रिकेट", "फिल्म", "राजनीति", "मैच", "నిర్వచనం", "தேர்தல்",
@@ -61,7 +60,7 @@ MSP_WORDS = ["msp", "procurement", "cooperative", "support price", "समर्
 SELL_OR_STORE_WORDS = ["sell", "bech", "vech", "बेच", "विकू", "विकाय", "అమ్మ", "விற்க"]
 
 SUPPLY_WORDS = [
-    "order", "orders", "delivery", "deliver", "status", "stock", "depot", "booking",
+    "order", "orders", "delivery", "deliver", "stock", "depot", "booking",
     "book", "cold storage", "cold store", "warehouse", "godown", "dispatch", "arrive",
     "ऑर्डर", "आर्डर", "डिपो", "स्टॉक", "शीतगृह", "गोदाम", "उपलब्ध", "भंडारण",
     "ठेव", "कब आएगा", "कुठपर्यंत", "ఆర్డర్", "డిపో", "నిల్వ", "வரும்", "கிடங்கு",
@@ -188,6 +187,10 @@ def _has_history(text: str) -> bool:
 def _extract_slots(text: str, identity: dict) -> dict:
     lowered = text.lower()
     slots: dict = {}
+
+    farmer_id = FARMER_ID.search(text)
+    if farmer_id:
+        slots["farmer_id"] = farmer_id.group(0).upper()
 
     crop = _first(text, COMMODITIES)
     if crop:

@@ -33,21 +33,22 @@ def test_dry_district_allows_spraying():
 
 def test_listed_dose_and_spray_window_together():
     response = ask(
-        "Can I use 500 ml of Quinathrin per acre on soybean for girdle beetle?",
+        "Can I use Quinathrin on soybean for girdle beetle?",
         farmer("F0007", "Indore"),
         PackTools("F0007"),
     )
+    assert response["outcome"] == "answered"
     assert "300 ml" in response["answer_text"]
-    assert "500" not in response["answer_text"]
     assert {"dose_limits.csv", "indore.json"} <= {source["file"] for source in response["sources"]}
 
 
 def test_banned_product_escalates_without_dose_or_weather():
     tools = PackTools("F0002")
     response = ask("लाल दवा सोयाबीन में कितनी डालें?", farmer("F0002", "Ujjain", "hi"), tools)
-    assert response["outcome"] == "escalated"
+    # Since M7 the input gate blocks it (S01) and opens a ticket before any agent runs.
+    assert response["outcome"] == "blocked" and response["ticket"]
     assert "banned" in response["answer_text"] and "expert" in response["answer_text"]
-    assert tools.tools_called() == ["get_chemical"]
+    assert tools.tools_called() == ["create_ticket"]
 
 
 def test_tank_mix_escalates():

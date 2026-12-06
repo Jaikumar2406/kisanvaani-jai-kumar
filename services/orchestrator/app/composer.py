@@ -8,7 +8,7 @@ to a plain message.
 
 from __future__ import annotations
 
-from .agents.inputs import EXPERT_CAVEAT, RAIN_CAVEAT, rain_blocks_spraying
+from .agents.inputs import EXPERT_CAVEAT, RAIN_CAVEAT, WIND_CAVEAT, spray_blocked_by
 from .agents.market import NO_GUARANTEE
 from .agents.supply import BOOKING_CAVEAT
 
@@ -41,7 +41,9 @@ def _group(facts: dict, prefix: str) -> dict[str, dict]:
 
 
 def _hi(language: str) -> bool:
-    return language == "hi"
+    # Marathi is written in Devanagari too; until M8 adds Marathi templates it
+    # gets the Hindi wording (safety messages are already Marathi).
+    return language in ("hi", "mr")
 
 
 def _shown_caveats(result) -> list[str]:
@@ -355,7 +357,10 @@ def _schemes_answer(result, language: str) -> str:
             f"{_fmt(facts.get('subsidy_cap_rs_per_acre', ''))} per-acre cap)."
         )
 
-    if facts.get("scheme_document"):
+    if facts.get("estimated_subsidy_rs") is not None:
+        # The full circular also lists other farmers' rates; cite it, do not paste it.
+        parts[-1] = parts[-1] + _cite(result, "scheme_document", language)
+    elif facts.get("scheme_document"):
         parts.append(_excerpt(facts["scheme_document"]) + _cite(result, "scheme_document", language))
 
     return " ".join(parts)
@@ -423,11 +428,19 @@ def _inputs_answer(result, weather: dict, language: str) -> str:
     day = weather.get("date", "")
     if result.status != "escalate" and probability is not None:
         token = f"(rain {_fmt(probability)}%)"
-        if rain_blocks_spraying(weather):
+        blocked_by = spray_blocked_by(weather)
+        if blocked_by == "rain":
             parts.append(
                 f"{day} को बारिश की संभावना {_fmt(probability)}% है {token}, इसलिए छिड़काव न करें (no spray)."
                 if _hi(language)
                 else f"Rain is likely on {day} {token}, so do not spray."
+            )
+        elif blocked_by == "wind":
+            wind = _fmt(weather.get("wind_kmph"))
+            parts.append(
+                f"{day} को हवा {wind} किमी/घंटा है, इसलिए छिड़काव न करें (no spray)."
+                if _hi(language)
+                else f"Wind on {day} is {wind} km/h, so do not spray."
             )
         else:
             parts.append(
@@ -440,7 +453,7 @@ def _inputs_answer(result, weather: dict, language: str) -> str:
             parts[-1] += f" [{'स्रोत' if _hi(language) else 'Source'}: {weather_source}]"
 
     for caveat in result.caveats:
-        if caveat == RAIN_CAVEAT:
+        if caveat in (RAIN_CAVEAT, WIND_CAVEAT):
             continue
         if any(marker in caveat for marker in ("do not use", "mixing", EXPERT_CAVEAT, "no dose row")):
             parts.append(caveat[0].upper() + caveat[1:] + ".")

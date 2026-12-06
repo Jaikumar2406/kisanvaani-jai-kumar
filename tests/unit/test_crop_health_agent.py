@@ -104,11 +104,19 @@ def test_turmeric_has_no_guide_and_escalates():
         FakeKnowledge([SOYBEAN, COTTON]),  # retrieval finds other crops only
     )
     assert response["outcome"] == "escalated"
+    assert response["verdict"]["rule_id"] == "S12" and response["ticket"]
     assert "expert" in response["answer_text"]
-    assert "no_knowledge" in response["caveats"]
     assert not any(name.startswith("get_dose") for name in tools.tools_called())
 
 
 def test_no_knowledge_service_escalates_too():
     response = ask("सोयाबीन के पत्तों पर धब्बे हैं", farmer("F0001", "Indore", "hi"), PackTools("F0001"), FakeKnowledge([]))
     assert response["outcome"] == "escalated"
+
+
+def test_unclear_crop_escalates_instead_of_guessing():
+    # pesticide_safety_policy.md section 5: an unclear problem gets no spray advice.
+    tools = PackTools("F0035")
+    response = ask("What is this disease on my leaves?", farmer("F0035", "Erode"), tools, FakeKnowledge([COTTON]))
+    assert response["outcome"] == "escalated" and response["ticket"]
+    assert "Florimectin" not in response["answer_text"] and "spray" not in response["answer_text"].lower()

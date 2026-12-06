@@ -31,6 +31,20 @@ from kv_orchestrator.plan import plan_agents  # noqa: E402
 from kv_orchestrator.understand import understand  # noqa: E402
 
 
+class AllowAll:
+    """These tests cover the M3 agents; the safety rules have their own tests."""
+
+    def check_input(self, body):
+        from common.models import Verdict
+
+        return Verdict(verdict="PASS")
+
+    check_output = check_input
+
+
+ALLOW = AllowAll()
+
+
 class FakeToolClient:
     def __init__(self, result):
         self.result = result
@@ -125,7 +139,7 @@ def test_composer_market_answer_uses_facts():
 
 def test_graph_market_pipeline_returns_answer_with_source():
     tool = FakeToolClient(PRICE_RESULT)
-    final = build_graph(tool).invoke(_state("Soybean ka bhav Indore mandi mein?"))
+    final = build_graph(tool, safety_client=ALLOW).invoke(_state("Soybean ka bhav Indore mandi mein?"))
     response = final["response"]
 
     assert response["outcome"] == "answered"
@@ -136,7 +150,7 @@ def test_graph_market_pipeline_returns_answer_with_source():
 
 def test_graph_orders_pipeline_lists_own_orders():
     tool = FakeToolClient(ORDERS_RESULT)
-    final = build_graph(tool).invoke(_state("मेरे ऑर्डर कहाँ हैं?"))
+    final = build_graph(tool, safety_client=ALLOW).invoke(_state("मेरे ऑर्डर कहाँ हैं?"))
     response = final["response"]
 
     assert response["outcome"] == "answered"
@@ -147,7 +161,7 @@ def test_graph_orders_pipeline_lists_own_orders():
 def test_graph_asks_for_missing_district():
     tool = FakeToolClient(PRICE_RESULT)
     identity = {"user_id": "F9000", "role": "farmer", "district": None, "language": "en"}
-    final = build_graph(tool).invoke(_state("What is the soybean price?", identity))
+    final = build_graph(tool, safety_client=ALLOW).invoke(_state("What is the soybean price?", identity))
     response = final["response"]
 
     assert "district" in response["answer_text"].lower()
@@ -158,7 +172,7 @@ def test_graph_asks_for_missing_district():
 def test_graph_refuses_own_orders_for_staff():
     tool = FakeToolClient(ORDERS_RESULT)
     identity = {"user_id": "S001", "role": "field_officer", "district": "Indore", "language": "en"}
-    final = build_graph(tool).invoke(_state("Show my orders", identity))
+    final = build_graph(tool, safety_client=ALLOW).invoke(_state("Show my orders", identity))
     response = final["response"]
 
     assert response["outcome"] == "answered"
