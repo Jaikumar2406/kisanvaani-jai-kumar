@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LANGUAGE_NAMES, useI18n } from "../i18n";
 import { Header, useSession } from "../shell";
@@ -47,6 +47,8 @@ export default function AskPage() {
   const [busy, setBusy] = useState(false);
   const [thinking, setThinking] = useState(false);
   const recorder = useRecorder(sendVoice);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [checkingPhoto, setCheckingPhoto] = useState(false);
 
   const loadTickets = useCallback(() => {
     fetch("/api/me/tickets")
@@ -94,6 +96,35 @@ export default function AskPage() {
       setError(t("common.cannot_reach"));
     } finally {
       setBusy(false);
+    }
+  }
+
+  // P39: a photo is checked for light and focus first; a poor one gets a retake card.
+  async function sendPhoto(file: File) {
+    setCheckingPhoto(true);
+    setError(null);
+    setAnswer(null);
+    const form = new FormData();
+    form.append("image", file, file.name || "photo.jpg");
+    if (text.trim()) form.append("text", text);
+    form.append("language", lang);
+    try {
+      const response = await fetch("/api/ask/photo", { method: "POST", body: form });
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) {
+        setError(t("common.request_failed"));
+        return;
+      }
+      show(data as AskResponse);
+    } catch {
+      setError(t("common.cannot_reach"));
+    } finally {
+      setCheckingPhoto(false);
+      if (photoInput.current) photoInput.current.value = "";
     }
   }
 
@@ -150,6 +181,25 @@ export default function AskPage() {
             >
               {recorder.recording ? t("ask.stop_send") : thinking ? t("ask.thinking") : t("ask.speak")}
             </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => photoInput.current?.click()}
+              disabled={busy || thinking || checkingPhoto}
+            >
+              {checkingPhoto ? t("ask.checking_photo") : t("ask.photo")}
+            </button>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) sendPhoto(file);
+              }}
+            />
             <span className="muted" style={{ margin: 0 }}>
               {recorder.recording
                 ? t("ask.recording")

@@ -474,6 +474,43 @@ class AllowAll:
     check_output = check_input
 
 
+class LocalVision:
+    """vision-service quality check run in-process (needs OpenCV)."""
+
+    def __init__(self):
+        spec = importlib.util.spec_from_file_location(
+            "kv_quality", ROOT / "services" / "vision-service" / "app" / "quality.py"
+        )
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        self.calls = 0
+
+    def quality(self, image: bytes) -> dict:
+        self.calls += 1
+        return self.module.assess(image)
+
+
+def ask_photo(image: bytes, text: str, identity: dict, tools=None, knowledge=None, vision=None,
+              language_hint: str | None = None) -> dict:
+    """Run a photo question through the pipeline (the gateway sends the image base64)."""
+
+    import base64
+
+    from kv_orchestrator.graph import build_graph
+
+    initial = {
+        "request_id": "test",
+        "identity": identity,
+        "input": {"mode": "photo", "text": text, "image_b64": base64.b64encode(image).decode("ascii"),
+                  "language_hint": language_hint},
+        "language": identity.get("language") or "en",
+        "trace": [],
+        "rewrites": 0,
+    }
+    safety = LocalSafety(identity, tools.data if isinstance(tools, PackTools) else None)
+    return build_graph(tools, knowledge, None, safety, vision).invoke(initial)["response"]
+
+
 def farmer(farmer_id: str, district: str, language: str = "en") -> dict:
     return {"user_id": farmer_id, "role": "farmer", "district": district, "language": language}
 

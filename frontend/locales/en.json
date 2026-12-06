@@ -130,5 +130,7 @@
   "officer.tickets": "District tickets",
   "officer.empty": "No farmers to show.",
   "officer.back": "Back to the list",
-  "tickets.play": "Play reply"
+  "tickets.play": "Play reply",
+  "ask.photo": "Send a photo",
+  "ask.checking_photo": "Checking the photo…"
 }

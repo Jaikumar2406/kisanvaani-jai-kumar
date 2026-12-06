@@ -129,6 +129,13 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Check:** as `F0036` ask "My turmeric leaves have yellow patches near the edges, what should I spray?" (escalated); sign in as `S101`, open the ticket, reply and resolve; sign in as `S103` and see it is not there; back as `F0036`, open My tickets and press play. As `S008` open My district.
 - **Open:** the admin screen (optional) and a real-browser check of the phone layout.
 
+### M10 / P39 Is the photo good enough? (built, waiting for your check)
+- **What:** before anyone tries to judge a crop problem from a photo, the system checks that the photo is usable. A dark, over-bright, blurry, tiny or broken photo gets a "please retake" card in the farmer's language, with a hint (more light, hold steady).
+- **How:** the vision service measures brightness (average grey) and sharpness (how much the edges change) with OpenCV, on a resized copy so phone resolution does not matter. Darkness is checked first. The limits were set on the three test photos in the data pack. The photo is checked in memory and never saved.
+- **After the check:** a good photo with words goes through the normal question pipeline; a good photo with no words asks the farmer to name the crop and describe what they see. The system does not guess a disease from the picture itself (that would be the optional Gemini step).
+- **Check:** on the ask page press "Send a photo" and pick `images/quality_tests/leaf_too_dark.jpg` (retake card about light) or `leaf_blurry.jpg` (retake card about a clear photo). Run `pytest tests/unit/test_quality.py tests/unit/test_photo_flow.py`.
+- **Open:** Gemini photo analysis (optional), and checking the limits on real phone photos.
+
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
 - **Embedding**: a list of numbers that captures the meaning of a text.

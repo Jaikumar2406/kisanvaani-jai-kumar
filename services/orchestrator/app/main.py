@@ -12,6 +12,7 @@ from .graph import build_graph
 from .intent import GeminiClient
 from .knowledge_client import KnowledgeClient
 from .safety import SafetyClient
+from .vision_client import VisionClient
 from .tools_client import ToolClient
 
 app = FastAPI(title="KisanVaani Orchestrator", version="0.1.0")
@@ -42,7 +43,8 @@ def run(body: RunRequest, authorization: str | None = Header(default=None)) -> d
         else None
     )
     safety_client = SafetyClient(settings.safety_service_url, token)
-    graph = build_graph(tool_client, knowledge_client, intent_llm, safety_client)
+    vision_client = VisionClient(settings.vision_service_url, token)
+    graph = build_graph(tool_client, knowledge_client, intent_llm, safety_client, vision_client)
 
     initial = {
         "request_id": uuid.uuid4().hex,

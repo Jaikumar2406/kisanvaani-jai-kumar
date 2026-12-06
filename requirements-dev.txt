@@ -3,3 +3,4 @@ httpx==0.28.1
 PyJWT==2.10.1
 langgraph==0.2.60
 python-multipart==0.0.20
+opencv-python-headless==4.10.0.84

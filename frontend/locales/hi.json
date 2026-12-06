@@ -130,5 +130,7 @@
   "officer.tickets": "ज़िले के टिकट",
   "officer.empty": "दिखाने के लिए कोई किसान नहीं।",
   "officer.back": "सूची पर वापस",
-  "tickets.play": "जवाब सुनें"
+  "tickets.play": "जवाब सुनें",
+  "ask.photo": "फोटो भेजें",
+  "ask.checking_photo": "फोटो जाँच रहे हैं…"
 }

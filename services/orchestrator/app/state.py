@@ -24,6 +24,7 @@ class RunState(TypedDict, total=False):
     caveats: list[str]
     answer_text: str
     rewrites: int
+    photo: dict
     outcome: str
     confidence: float
     needs_info: list[str]

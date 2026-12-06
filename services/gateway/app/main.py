@@ -18,6 +18,7 @@ from .auth import issue_token, lookup_identity
 from .config import get_settings
 from .deps import COOKIE_NAME, get_claims, get_token
 from .health import check_postgres, check_redis
+from .photo import router as photo_router
 from .screens import router as screens_router
 from .tickets import router as tickets_router
 from .voice import router as voice_router
@@ -26,6 +27,7 @@ app = FastAPI(title="KisanVaani Gateway", version="0.2.0")
 app.include_router(voice_router)
 app.include_router(tickets_router)
 app.include_router(screens_router)
+app.include_router(photo_router)
 
 
 @app.middleware("http")

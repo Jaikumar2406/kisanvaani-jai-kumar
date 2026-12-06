@@ -9,6 +9,9 @@ block (when the rule says so) and escalate open a ticket for a farmer.
 
 from __future__ import annotations
 
+import base64
+import re
+
 from langgraph.graph import END, START, StateGraph
 
 from common.models import Verdict
@@ -17,6 +20,8 @@ from . import trace as trace_helpers
 from .agents.base import AgentContext
 from .composer import compose as compose_answer, speech_text
 from .intent import classify
+from .language import detect_language
+from .phrases import t as phrase
 from .planner import plan_agents
 from .runner import run_plan
 from .safety import fail_closed, guarded
@@ -24,6 +29,9 @@ from .state import RunState
 
 MAX_REWRITES = 1
 OUTCOME_BY_ACTION = {"block": "blocked", "refuse": "refused", "refer": "refused", "decline": "declined"}
+# "[photo: images/quality_tests/leaf_too_dark.jpg]" names an uploaded file, not a description.
+PHOTO_FILE = re.compile(r"\[photo:\s*[^\]]*\.(?:jpe?g|png|webp)\s*\]", re.IGNORECASE)
+RETAKE_KEYS = {"retake_too_dark", "retake_too_bright", "retake_too_blurry", "retake_too_small", "retake_unreadable"}
 
 
 def _verdict(state: RunState) -> Verdict:
@@ -50,12 +58,61 @@ def _output_payload(state: RunState) -> dict:
     }
 
 
-def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_client=None):
+def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_client=None, vision_client=None):
     def check(kind: str, body: dict, language: str) -> Verdict:
         if safety_client is None:
             return fail_closed(language)
         call = safety_client.check_input if kind == "input" else safety_client.check_output
         return guarded(call, body, language)
+
+    def photo_check_node(state: RunState) -> dict:
+        """P39: a photo must be good enough to judge before anything else runs.
+
+        The image is checked and then dropped from the state; it is never stored.
+        """
+
+        given = dict(state.get("input") or {})
+        if given.get("mode") != "photo":
+            return {"photo": {"status": "none"}}
+        text = PHOTO_FILE.sub("", given.get("text") or "").strip()
+        language = given.get("language_hint") or detect_language(
+            text, None, (state.get("identity") or {}).get("language")
+        )
+        image = base64.b64decode(given.pop("image_b64", "") or "")
+        given["text"] = text
+        try:
+            result = vision_client.quality(image) if vision_client is not None else None
+        except Exception:  # noqa: BLE001 - an unchecked photo is ignored, never trusted
+            result = None
+        photo = result or {"status": "unchecked"}
+        trace = list(state.get("trace") or [])
+        trace_helpers.add(
+            trace, "photo_check", {key: photo.get(key) for key in ("status", "reason", "brightness", "sharpness")}
+        )
+        caveats = list(state.get("caveats") or [])
+        if photo["status"] == "unchecked":
+            caveats.append("the photo could not be checked; the answer uses your words only")
+        return {"input": given, "language": language, "photo": photo, "trace": trace, "caveats": caveats}
+
+    def route_photo(state: RunState) -> str:
+        photo = state.get("photo") or {}
+        if photo.get("status") == "retake":
+            return "retake"
+        if photo.get("status") in ("ok", "unchecked") and not (state.get("input") or {}).get("text"):
+            return "describe"
+        return "text"
+
+    def retake_node(state: RunState) -> dict:
+        key = f"retake_{(state.get('photo') or {}).get('reason') or 'unreadable'}"
+        key = key if key in RETAKE_KEYS else "retake_unreadable"
+        return _respond(state, "retake_photo", Verdict(verdict="PASS"), phrase(key, state.get("language", "en")))
+
+    def describe_node(state: RunState) -> dict:
+        # No photo analysis yet (P40): ask for words rather than guess from pixels.
+        text = phrase("photo_describe", state.get("language", "en"))
+        response = _respond(state, "answered", Verdict(verdict="PASS"), text)
+        response["response"]["needs_info"] = ["description"]
+        return response
 
     def understand_node(state: RunState) -> dict:
         text = (state.get("input") or {}).get("text", "")
@@ -103,7 +160,10 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
             language=state.get("language", "en"),
         )
         trace = list(state.get("trace") or [])
-        return run_plan(state.get("plan", []), ctx, trace)
+        result = run_plan(state.get("plan", []), ctx, trace)
+        # Keep caveats raised before the agents ran (e.g. an unchecked photo).
+        result["caveats"] = list(dict.fromkeys(list(state.get("caveats") or []) + result["caveats"]))
+        return result
 
     def compose_node(state: RunState) -> dict:
         answer = compose_answer(state)
@@ -230,6 +290,9 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
         ]
 
     graph = StateGraph(RunState)
+    graph.add_node("photo_check", photo_check_node)
+    graph.add_node("retake", retake_node)
+    graph.add_node("describe", describe_node)
     graph.add_node("understand", understand_node)
     graph.add_node("safety_input", safety_input_node)
     graph.add_node("make_plan", plan_node)
@@ -241,7 +304,12 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
     graph.add_node("block", block_node)
     graph.add_node("escalate", escalate_node)
 
-    graph.add_edge(START, "understand")
+    graph.add_edge(START, "photo_check")
+    graph.add_conditional_edges(
+        "photo_check", route_photo, {"retake": "retake", "describe": "describe", "text": "understand"}
+    )
+    graph.add_edge("retake", END)
+    graph.add_edge("describe", END)
     graph.add_edge("understand", "safety_input")
     graph.add_conditional_edges(
         "safety_input", route,

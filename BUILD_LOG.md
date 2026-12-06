@@ -45,7 +45,7 @@ Status key: todo | built (waiting for your check) | approved
 | P36 | Voice screen and Hindi end to end | built (M4, waiting for your check) | |
 | P37 | Marathi, Telugu, Tamil and Hinglish | built (M8, waiting for your check) | |
 | P38 | UI languages | built (M8, waiting for your check) | |
-| P39 | Photo quality check | todo | |
+| P39 | Photo quality check | built (M10, waiting for your check) | |
 | P40 | Crop photo analysis with Gemini | todo | |
 | P41 | Expert dashboard | built (M9, waiting for your check) | |
 | P42 | Farmer records and officer views | built (M9, waiting for your check) | |
@@ -212,3 +212,15 @@ Covers the expert dashboard (P41) and the farmer records and officer views (P42)
   - The 360 px layout is CSS only and was not checked in a real browser; please check it.
   - Expert and officer UI strings in te, ta and mr are machine-drafted like the rest.
   - Live checks replied to and resolved test tickets (TKT-00077) in the local database.
+
+### M10 / P39 - photo quality check (2026-12-06)
+Covers the photo quality check (P39). Gemini photo analysis (P40) is optional in the plan and on the cut list ("keep the quality check"); it is not built.
+- **vision-service (`services/vision-service`, internal port 8086):** `POST /quality` (JWT, max 8 MB) decodes the photo in memory with OpenCV and returns `ok` or `retake` with a reason: `too_dark` (mean grey < 50), `too_bright` (> 240), `too_blurry` (variance of the Laplacian at 512 px wide < 8), `too_small` (shorter side < 200 px) or `unreadable`. Darkness is checked before blur, because a dark photo is also flat. Measured on the pack images: clear 162.5 / 59.5 -> ok, dark 19.3 / 0.7 -> too_dark, blurry 162.6 / 0.6 -> too_blurry; the blur limit sits about 7x below the clear image and 13x above the blurry one. Photos are never stored.
+- **Gateway `POST /ask/photo`:** image (jpeg, png, webp; 415 otherwise; 413 over 8 MB) plus optional words and the picked language; the image goes to the orchestrator base64 in memory. Words decide the reply language; a photo alone uses the picked language.
+- **Orchestrator:** a `photo_check` step runs first for photo questions. A poor photo returns `outcome: retake_photo` with a template in the farmer's language (English words retake, light, clear kept, D-27) before any agent runs. A clear photo with words continues through the normal pipeline (a file placeholder such as `[photo: images/quality_tests/leaf_too_dark.jpg]` is removed from the words; a description such as `[photo: soybean leaf with rust pustules]` is kept). A clear photo without words asks the farmer to name the crop and describe what they see (no guessing from pixels without P40). If the vision-service is down, the photo is ignored, never trusted, and the answer carries a caveat. The image is dropped from the state after the check.
+- **Frontend:** a "Send a photo" button on the ask page (back camera on phones) sends the photo with any typed words and the picked language; the retake card is shown in the farmer's language.
+- **Bug fixed on the way:** caveats raised before the agents ran (the unchecked-photo note) were overwritten by the agent runner; they are now kept.
+- **Public photo sets:** no PlantVillage or PlantDoc images are used; only the three pack images. Q036 (`[photo: soybean leaf with rust pustules]`, no file) is answered from its description (D-29).
+- **Verified live:** through the gateway, the dark pack image returns retake (too_dark) with "light", the blurry one retake (too_blurry) with "clear", the clear one without words asks for a description, the dark one with the Tamil picker gives the Tamil retake card, a PDF upload gets 415. The 54-question probe with photo rows uploaded to `/ask/photo`: **behaviour 54/54** (Q037 and Q038 now retake), must_not_include 54/54, must_include 52/54, 0 ungrounded, 0 leaks.
+- **Tests:** `tests/unit/test_quality.py` (pack images, dark before blur, threshold margins, size independence, overexposed, tiny and broken photos), `tests/unit/test_photo_flow.py` (eval Q037/Q038, language of the retake card, clear photo with and without words, vision down, image not kept), `tests/unit/test_gateway_photo.py` (forwarding, language hint, type and size limits, login). `opencv-python-headless` added to `requirements-dev.txt`. Full suite with the Postgres tunnel: **349 passed**.
+- **Open / handed on:** P40 Gemini photo analysis (optional); experts do not see the farmer's photo, because photos are not stored; the thresholds are tuned on synthetic images and should be checked on real phone photos.

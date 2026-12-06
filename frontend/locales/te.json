@@ -130,5 +130,7 @@
   "officer.tickets": "జిల్లా టికెట్లు",
   "officer.empty": "చూపించడానికి రైతులు లేరు.",
   "officer.back": "జాబితాకు తిరిగి",
-  "tickets.play": "సమాధానం వినండి"
+  "tickets.play": "సమాధానం వినండి",
+  "ask.photo": "ఫోటో పంపండి",
+  "ask.checking_photo": "ఫోటో తనిఖీ చేస్తోంది…"
 }

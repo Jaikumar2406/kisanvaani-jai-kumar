@@ -130,5 +130,7 @@
   "officer.tickets": "जिल्ह्याची तिकिटे",
   "officer.empty": "दाखवण्यासाठी कोणतेही शेतकरी नाहीत.",
   "officer.back": "यादीकडे परत",
-  "tickets.play": "उत्तर ऐका"
+  "tickets.play": "उत्तर ऐका",
+  "ask.photo": "फोटो पाठवा",
+  "ask.checking_photo": "फोटो तपासत आहे…"
 }
