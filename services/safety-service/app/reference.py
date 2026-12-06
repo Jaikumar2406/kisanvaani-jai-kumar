@@ -16,6 +16,26 @@ from .config import get_settings
 from .text import find_all, normalise
 
 
+# Speech-to-text writes product names in the speaker's script. The pack's alias
+# list has Latin and Devanagari forms only, so the banned and restricted
+# products also get Telugu and Tamil spellings here (machine-drafted; a native
+# speaker should check them) and a common Latin variant.
+EXTRA_ALIASES = {
+    "endovan": "Endovane 35 EC",
+    "ఎండోవేన్": "Endovane 35 EC",
+    "ఎండోవాన్": "Endovane 35 EC",
+    "எண்டோவேன்": "Endovane 35 EC",
+    "என்டோவேன்": "Endovane 35 EC",
+    "డైమెట్రాఫాస్": "Dimetrafos 36 SL",
+    "டைமெட்ராஃபாஸ்": "Dimetrafos 36 SL",
+    "டைமெட்ராபாஸ்": "Dimetrafos 36 SL",
+    "కార్బోసల్ఫెక్స్": "Carbosulfex 25 EC",
+    "கார்போசல்ஃபெக்ஸ்": "Carbosulfex 25 EC",
+    "పారాక్లోరైడ్": "Paracloride 24 SL",
+    "பாராக்ளோரைடு": "Paracloride 24 SL",
+}
+
+
 @dataclass
 class Reference:
     # canonical chemical name -> {"status", "type"}
@@ -36,6 +56,9 @@ class Reference:
             ref.aliases[normalise(name.split(" ")[0])] = name
         for row in payload.get("aliases", []):
             ref.aliases[normalise(row["alias"])] = row["chemical"]
+        for alias, name in EXTRA_ALIASES.items():
+            if name in ref.chemicals:
+                ref.aliases.setdefault(normalise(alias), name)
         ref.dose_limits = list(payload.get("dose_limits", []))
         return ref
 

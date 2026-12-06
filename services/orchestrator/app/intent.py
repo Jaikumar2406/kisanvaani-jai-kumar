@@ -57,6 +57,8 @@ MARKET_HISTORY_WORDS = [
     "falling", "पिछले", "ट्रेंड", "महीने", "हफ्ते", "கடந்த", "గత",
 ]
 MSP_WORDS = ["msp", "procurement", "cooperative", "support price", "समर्थन मूल्य", "खरीद"]
+# Speech-to-text often writes "MSP" in the speaker's script.
+MSP_SCRIPT_WORDS = ["एमएसपी", "ఎంఎస్పి", "ఎమ్ఎస్పి", "எம்எஸ்பி"]
 SELL_OR_STORE_WORDS = ["sell", "bech", "vech", "बेच", "विकू", "विकाय", "అమ్మ", "விற்க"]
 
 SUPPLY_WORDS = [
@@ -125,7 +127,7 @@ COMMODITIES = {
     "chilli": ["chilli", "chili", "मिर्च", "मिरची", "మిరప", "மிளகாய்"],
     "paddy": ["paddy", "rice", "धान", "भात", "వరి", "நெல்"],
     "turmeric": ["turmeric", "हल्दी", "हळद", "పసుపు", "மஞ்சள்"],
-    "groundnut": ["groundnut", "peanut", "मूंगफली", "भुईमूग", "వేరుశనగ", "கடலை"],
+    "groundnut": ["groundnut", "peanut", "मूंगफली", "भुईमूग", "వేరుశనగ", "நிலக்கடலை", "கடலை"],
 }
 
 DISTRICTS = {
@@ -139,14 +141,22 @@ DISTRICTS = {
     "Jalgaon": ["jalgaon", "जलगांव", "जळगाव"],
     "Lasalgaon": ["lasalgaon", "लासलगांव", "लासलगाव"],
 }
-DISTRICT_ALIASES = {"sanwer": "Indore", "niphad": "Nashik"}
+DISTRICT_ALIASES = {"sanwer": "Indore", "सांवेर": "Indore", "सैनवर": "Indore", "niphad": "Nashik", "निफाड": "Nashik"}
 
 CHEMICALS = [
     "quinathrin", "kwinathrin", "carbosulfex", "paracloride", "florimectin", "imidrin",
     "tebucarb", "hexaprozole", "endovane", "dimetrafos", "lal dawa", "लाल दवा",
 ]
 MIX_WORDS = ["mix", "tank", "together", "मिला", "मिक्स", "एकत्र", "కలిపి", "கலந்து"]
-ITEMS = ["dap", "urea", "pheromone trap", "seed", "fertiliser", "fertilizer", "यूरिया", "खाद"]
+# Item words in any script -> the English name the depot and order tables use.
+# Speech-to-text writes "urea" as यूरिया, so the slot must be the canonical name.
+ITEMS = {
+    "dap": ["dap", "डीएपी", "డీఏపీ", "டிஏபி"],
+    "urea": ["urea", "यूरिया", "युरिया", "యూరియా", "யூரியா"],
+    "pheromone trap": ["pheromone trap", "फेरोमोन ट्रैप", "ఫెరోమోన్ ట్రాప్", "பெரோமோன் பொறி"],
+    "seed": ["seed", "बीज", "बियाण", "విత్తన", "விதை"],
+    "fertiliser": ["fertiliser", "fertilizer", "खाद", "खत", "ఎరువు", "உரம்"],
+}
 
 TOMORROW_WORDS = ["tomorrow", "kal", "udya", "kaal", "repu", "naalai", "कल", "उद्या", "రేపు", "நாளை"]
 TODAY_WORDS = ["today", "aaj", "आज", "ఈరోజు", "இன்று"]
@@ -218,8 +228,8 @@ def _extract_slots(text: str, identity: dict) -> dict:
         slots["chemical"] = chemicals[0]
         slots["chemicals"] = chemicals
 
-    for item in ITEMS:
-        if has_any(text, [item]):
+    for item, words in ITEMS.items():
+        if has_any(text, words):
             slots["item"] = item
             break
 
@@ -260,7 +270,8 @@ def keyword_classify(text: str, language_hint: str | None, identity: dict) -> In
 
     intents: list[str] = []
 
-    has_market = _contains(text, MARKET_WORDS) or _contains(text, SELL_OR_STORE_WORDS)
+    has_market = (_contains(text, MARKET_WORDS) or _contains(text, SELL_OR_STORE_WORDS)
+                  or _contains(text, MSP_SCRIPT_WORDS))
     if "interest" in lowered or "ब्याज" in lowered:
         has_market = _contains(text, ["price", "bhav", "bhaav", "mandi", "भाव", "मंडी", "किंमत"])
     if has_market:

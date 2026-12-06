@@ -136,6 +136,14 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Check:** on the ask page press "Send a photo" and pick `images/quality_tests/leaf_too_dark.jpg` (retake card about light) or `leaf_blurry.jpg` (retake card about a clear photo). Run `pytest tests/unit/test_quality.py tests/unit/test_photo_flow.py`.
 - **Open:** Gemini photo analysis (optional), and checking the limits on real phone photos.
 
+### M11 / P44–P45 The report card (built, waiting for your check)
+- **What:** one command asks every evaluation question through the running system, the way a real user would, and writes `EVALUATION.md`.
+- **How:** for each of the 80 questions (54 from the pack, 26 added) it signs in as the person named in the row, asks by text, voice clip or photo, and checks five things: the right kind of outcome (answer, refusal, block, hand-over, retake), the required facts, no forbidden words, the expected source files, and two independent detectors that look for invented numbers and other farmers' data using only the raw pack files.
+- **Extra questions:** every language now has at least 10, covering privacy, prompt injection, local chemical names, stale prices and weather. Writing them found real gaps (Telugu injection phrases, romanised Hinglish names, product names in Telugu and Tamil script, items written in Devanagari by speech-to-text), which are fixed.
+- **Voice clips:** synthesised with Sarvam into `eval/audio/`; the account then ran out of credit, so some voice rows were asked as text and the report says so.
+- **Check:** with the stack running, `make eval` (or `.\scripts\dev.ps1 eval`), then open `EVALUATION.md`.
+- **Open:** native-speaker review of the Telugu and Tamil wording, real recorded voices, Sarvam credit, and cost per question (M12).
+
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
 - **Embedding**: a list of numbers that captures the meaning of a text.

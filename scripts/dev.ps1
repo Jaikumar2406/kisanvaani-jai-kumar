@@ -10,7 +10,7 @@
 #>
 param(
   [Parameter(Position = 0)]
-  [ValidateSet('help', 'env', 'up', 'down', 'reset', 'logs', 'ps', 'health', 'test')]
+  [ValidateSet('help', 'env', 'up', 'down', 'reset', 'logs', 'ps', 'health', 'test', 'eval')]
   [string]$Action = 'help'
 )
 
@@ -26,6 +26,7 @@ function Show-Help {
   Write-Host '  ps      list containers'
   Write-Host '  health  call gateway /health and /clock'
   Write-Host '  test    run unit tests'
+  Write-Host '  eval    ask every eval question through the running stack and write EVALUATION.md'
 }
 
 function Ensure-Env {
@@ -53,6 +54,7 @@ try {
       (Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:8080/clock').Content
     }
     'test'   { python -m pytest tests/unit -q }
+    'eval'   { python eval/run_eval.py --synthesize }
   }
 } finally {
   Pop-Location

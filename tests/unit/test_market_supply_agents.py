@@ -92,3 +92,9 @@ def test_staff_cannot_read_own_orders_view():
     result = supply.run(_ctx("show my orders", tools, identity, {"district": "Indore"}))
     assert result.status == "cannot_answer"
     assert tools.calls == []
+
+
+def test_romanised_future_question_gets_trend_and_caveat():
+    tools = PackTools("F0007")
+    response = ask("Soybean ka bhav agle mahine pakka badhega kya?", farmer("F0007", "Indore", "hi"), tools)
+    assert "get_price_history" in tools.tools_called() and response["caveats"]

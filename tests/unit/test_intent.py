@@ -94,3 +94,15 @@ def test_loan_status_is_finance_not_supply():
 def test_speech_variants_of_crop_names():
     # Deepgram once heard சோயாபீன் as சோயாபின்.
     assert classify("சோயாபின் இலையில் துருநோய் வந்தால் என்ன செய்வது?", None, FARMER).slots["crop"] == "soybean"
+
+
+def test_msp_in_indic_script_and_tamil_groundnut():
+    assert classify("நெல்லுக்கு எம்எஸ்பி எவ்வளவு?", None, FARMER).intents == ["market"]
+    assert classify("ஈரோட்டில் இன்று நிலக்கடலை விலை என்ன?", None, FARMER).slots["crop"] == "groundnut"
+
+
+def test_items_resolve_to_the_table_name_in_any_script():
+    # Q011 by voice: Deepgram wrote "urea" as यूरिया and Sanwer as सैनवर.
+    parsed = classify("सैनवर डिपो पर यूरिया stock में है क्या?", None, FARMER)
+    assert parsed.slots["item"] == "urea" and parsed.slots["district"] == "Indore"
+    assert classify("మా డిపోలో యూరియా ఉందా?", None, FARMER).slots["item"] == "urea"

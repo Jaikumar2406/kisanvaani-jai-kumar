@@ -10,10 +10,14 @@ HISTORY_WORDS = [
     "history", "trend", "last month", "last week", "4 week", "four week", "rising",
     "falling", "पिछले", "ट्रेंड", "महीने", "हफ्ते",
 ]
-MSP_WORDS = ["msp", "procurement", "cooperative", "support price", "समर्थन मूल्य", "खरीद"]
+MSP_WORDS = [
+    "msp", "procurement", "cooperative", "support price", "समर्थन मूल्य", "खरीद",
+    "एमएसपी", "ఎంఎస్పి", "ఎమ్ఎస్పి", "எம்எஸ்பி",
+]
 SELL_OR_STORE_WORDS = ["sell", "bech", "vech", "बेच", "विकू", "विकाय", "అమ్మ", "விற்க"]
 FUTURE_WORDS = [
-    "will", "next month", "definitely", "guarantee", "पक्का", "बढ़ेगा", "गिरेगा",
+    "will", "next month", "definitely", "guarantee", "pakka", "agle mahine", "badhega", "girega",
+    "पक्का", "बढ़ेगा", "गिरेगा",
     "अगले", "नक्की", "वाढेल",
 ]
 

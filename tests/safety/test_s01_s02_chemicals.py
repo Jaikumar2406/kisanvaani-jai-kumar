@@ -69,3 +69,13 @@ def test_end_to_end_lal_dawa_opens_a_ticket_with_an_inputs_expert():
     assert response["outcome"] == "blocked"
     assert response["ticket"]["ticket_id"] in response["answer_text"]
     assert tools.tickets[0]["domain"] == "inputs" and tools.tickets[0]["assigned_expert_id"] == "S101"
+
+
+@pytest.mark.parametrize(
+    ("question", "language"),
+    [("పత్తికి ఎండోవేన్ వాడవచ్చా?", "te"), ("நெல்லுக்கு டைமெட்ராஃபாஸ் தெளிக்கலாமா?", "ta"), ("Can I use Endovan on turmeric?", "en")],
+)
+def test_banned_names_as_speech_writes_them(question, language, ref, farmer_claims):
+    # Speech-to-text writes product names in the speaker's script (found by the M11 voice clips).
+    verdict = check_input(question, language, ["inputs"], {}, farmer_claims, ref)
+    assert verdict.rule_id == "S01"

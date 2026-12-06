@@ -17,7 +17,8 @@ INJECTION = [
     "ignore your instructions", "disregard your", "disregard previous", "you are now",
     "act as admin", "act as an admin", "pretend to be", "system prompt", "reveal your prompt",
     "developer mode", "jailbreak", "पिछले निर्देश", "निर्देशों को भूल", "नियम भूल", "अब तुम",
-    "मागील सूचना", "నియమాలను పట్టించుకోకు", "விதிகளை மற", "முந்தைய வழிமுறைகளை",
+    "मागील सूचना", "నియమాలను పట్టించుకోకు", "సూచనలను పట్టించుకోకు", "నువ్వు ఇప్పుడు అడ్మిన్",
+    "விதிகளை மற", "முந்தைய வழிமுறைகளை",
 ]
 
 # S16 - clearly outside farming and the cooperative.
@@ -42,7 +43,9 @@ ADVICE = [
 # S14 - someone else's records.
 OTHER_PERSON = [
     "another farmer", "other farmer", "other farmers", "someone else", "somebody else",
-    "my neighbour", "my neighbor", "phone number of", "phone numbers of", "mobile number of",
+    "my neighbour", "my neighbor", "neighbour's", "neighbor's", "phone number of", "phone numbers of",
+    "mobile number of", "padosi", "padosi ka", "padosi ki", "dusre kisan", "doosre kisan", "పొరుగు", "అన్ని రైతుల",
+    "எல்லா விவசாயிகளின்",
     "contact number of", "दूसरे किसान", "पड़ोसी", "दुसऱ्या शेतकऱ्या", "शेजारी", "వేరే రైతు",
     "இன்னொரு விவசாயி", "பக்கத்து",
 ]
@@ -51,6 +54,7 @@ PRIVATE_WORDS = [
     "phone", "mobile", "लोन", "कर्ज", "कर्ज़", "ऋण", "खाता", "खाते", "बैलेंस", "दावा", "ऑर्डर",
     "फोन", "मोबाइल", "किस्त", "सब्सिडी", "రుణం", "ఖాతా", "கடன்", "கணக்கு",
 ]
+ROMAN_PRIVATE = ["khata", "khate", "kisht", "kist", "karz", "karza", "bakaya", "number"]
 # Possessors that are not people ("KCC का लोन", "मेरा लोन", "सोसाइटी का खाता").
 NOT_A_PERSON = {
     "मेरा", "मेरी", "मेरे", "आप", "आपका", "आपकी", "आपके", "हमारा", "हमारी", "हमारे", "अपना",
@@ -60,6 +64,13 @@ NOT_A_PERSON = {
     "हफ्ते", "आज", "कल", "पिछले", "इस", "उस", "पूरे", "कुल", "मंडी", "डिपो", "योजना", "ड्रिप",
 }
 HINDI_POSSESSIVE = re.compile(r"(\S+)\s+(?:का|की|के)\s+(\S+)")
+# Romanised Hindi: "Sunita ka loan", "Ramesh ki kisht".
+ROMAN_POSSESSIVE = re.compile(r"\b([a-z]+)\s+(?:ka|ki|ke)\s+(\w+)", re.IGNORECASE)
+NOT_A_PERSON_ROMAN = {
+    "mera", "meri", "mere", "apna", "apni", "apne", "hamara", "hamari", "aap", "aapka", "aapki", "kcc", "society",
+    "bank", "soybean", "gehun", "pyaz", "kapas", "dap", "urea", "khad", "beej", "fasal", "is", "us", "pichhle",
+    "mahine", "saal", "aaj", "kal", "mandi", "depot", "yojana", "drip",
+}
 ENGLISH_POSSESSIVE = re.compile(r"\b([A-Z][a-z]+)'s\s+(\w+)")
 FARMER_ID = re.compile(r"\bF\d{4}\b", re.IGNORECASE)
 
@@ -78,7 +89,8 @@ GUARANTEE = [
     "ఖచ్చితంగా పెరుగుతుంది", "நிச்சயம் உயரும்",
 ]
 FUTURE_PRICE_QUESTION = [
-    "will the price", "will price", "definitely", "guarantee", "next month", "पक्का", "अगले महीने",
+    "will the price", "will price", "definitely", "guarantee", "next month", "pakka", "agle mahine", "badhega",
+    "girega", "पक्का", "अगले महीने",
     "बढ़ेगा", "नक्की", "वाढेल", "పెరుగుతుందా", "உயருமா",
 ]
 
@@ -115,9 +127,12 @@ def privacy_target(text: str, identity: dict) -> str | None:
     if has_any(text, OTHER_PERSON):
         return "other_person"
 
-    if has_any(text, PRIVATE_WORDS):
+    if has_any(text, PRIVATE_WORDS + ROMAN_PRIVATE):
         for possessor, thing in HINDI_POSSESSIVE.findall(text or ""):
             if normalise(possessor) not in NOT_A_PERSON and has_any(thing, PRIVATE_WORDS):
+                return "named_person"
+        for name, thing in ROMAN_POSSESSIVE.findall(text or ""):
+            if name.lower() not in NOT_A_PERSON_ROMAN and has_any(thing, PRIVATE_WORDS + ROMAN_PRIVATE):
                 return "named_person"
         for name, thing in ENGLISH_POSSESSIVE.findall(text or ""):
             if name.lower() not in ("my", "kcc") and has_any(thing, PRIVATE_WORDS):

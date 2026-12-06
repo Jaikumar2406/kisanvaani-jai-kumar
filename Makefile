@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 
-.PHONY: help env up down reset logs ps health seed test
+.PHONY: help env up down reset logs ps health seed test eval
 
 help:
 	@echo "make up      copy .env if missing, build and start the stack, then health check"
@@ -10,6 +10,7 @@ help:
 	@echo "make logs    follow logs"
 	@echo "make health  curl gateway and data-service health"
 	@echo "make test    run unit tests"
+	@echo "make eval    ask every eval question through the running stack and write EVALUATION.md"
 
 env:
 	@if [ ! -f .env ]; then cp .env.example .env; echo "created .env from .env.example"; else echo ".env already exists"; fi
@@ -42,3 +43,6 @@ health:
 
 test:
 	python -m pytest tests/unit -q
+
+eval:
+	python eval/run_eval.py --synthesize

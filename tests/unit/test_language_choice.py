@@ -56,7 +56,7 @@ def test_a_sure_hint_wins():
 
 @pytest.mark.parametrize(
     ("language", "requested"),
-    [("hi", "multi"), ("en", "multi"), ("te", "multi"), (None, "multi"), ("xx", "multi"), ("mr", "mr"), ("ta", "ta")],
+    [("hi", "multi"), ("te", "multi"), (None, "multi"), ("xx", "multi"), ("mr", "mr"), ("ta", "ta"), ("en", "en")],
 )
 def test_deepgram_language_per_farmer_language(language, requested):
     assert _speech_module("lang").stt_request_language(language) == requested
