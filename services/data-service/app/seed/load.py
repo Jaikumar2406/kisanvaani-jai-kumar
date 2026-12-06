@@ -496,6 +496,7 @@ def main() -> None:
         run_sql_file(conn, SQL_DIR / "002_rls.sql")
         run_sql_file(conn, SQL_DIR / "003_tickets.sql")
         run_sql_file(conn, SQL_DIR / "004_admin.sql")
+        run_sql_file(conn, SQL_DIR / "005_accounts.sql")
 
         with conn.cursor() as cur:
             cur.execute("TRUNCATE app.data_quality_issues RESTART IDENTITY")

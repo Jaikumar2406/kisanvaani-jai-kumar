@@ -139,6 +139,7 @@ export default function DashboardPage() {
     <main className="wide">
       <div className="card">
         <Header
+          greet
           title={t("dash.welcome")}
           subtitle={t("dash.welcome_note", { id: me?.user_id || "", district: profile?.district || me?.district || "" })}
           me={me}

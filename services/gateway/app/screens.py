@@ -48,6 +48,20 @@ async def my_profile(request: Request, claims: dict = Depends(get_claims)) -> JS
     return await _forward(request, "GET", "/me/profile")
 
 
+class NameBody(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+@router.get("/me/name")
+async def my_name(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    return await _forward(request, "GET", "/me/name")
+
+
+@router.put("/me/name")
+async def set_my_name(body: NameBody, request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    return await _forward(request, "PUT", "/me/name", json=body.model_dump())
+
+
 @router.get("/me/records")
 async def my_records(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
     _role(claims, "farmer")

@@ -132,3 +132,17 @@ def test_district_counts_are_numbers_for_the_admin_and_nothing_for_others(conn):
     for role, user, district in (("farmer", "F0036", ""), ("field_officer", "S008", "Erode"), ("expert", "S101", "")):
         with as_role(conn, role, user, district=district):
             assert conn.execute("SELECT count(*) FROM app.admin_district_counts()").fetchone()[0] == 0
+
+
+def test_names_are_private_to_their_owner(conn):
+    views = _views()
+    with as_role(conn, "farmer", "F0036"):
+        views.set_my_name(conn, "F0036", "Meena")
+        assert views.my_name(conn, "F0036") == "Meena"
+        # Nobody can write or read someone else's name.
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            views.set_my_name(conn, "F0001", "Not mine")
+    with as_role(conn, "farmer", "F0001"):
+        assert views.my_name(conn, "F0036") is None
+    with as_role(conn, "admin", "S900"):
+        assert views.my_name(conn, "F0036") is None

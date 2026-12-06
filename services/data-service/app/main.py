@@ -292,6 +292,23 @@ def safety_event(body: SafetyEventBody, identity: Identity = Depends(get_identit
     return Response(status_code=204)
 
 
+class NameBody(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+@app.get("/me/name")
+def get_my_name(identity: Identity = Depends(get_identity)) -> dict:
+    return {"display_name": _run_as(identity, lambda conn: views.my_name(conn, identity.user_id))}
+
+
+@app.put("/me/name")
+def put_my_name(body: NameBody, identity: Identity = Depends(get_identity)) -> dict:
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(status_code=400, detail="bad_request")
+    return {"display_name": _run_as(identity, lambda conn: views.set_my_name(conn, identity.user_id, name))}
+
+
 @app.get("/reference/schemes")
 def reference_schemes(identity: Identity = Depends(get_identity)) -> dict:
     return {"schemes": _run_as(identity, views.schemes)}

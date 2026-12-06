@@ -67,7 +67,7 @@ export default function ExpertDashboard() {
   return (
     <main className="wide">
       <div className="card">
-        <Header title={t("expert.welcome")} subtitle={t("expert.welcome_note")} me={me} lang={lang} setLang={setLang} t={t} />
+        <Header greet title={t("expert.welcome")} subtitle={t("expert.welcome_note")} me={me} lang={lang} setLang={setLang} t={t} />
 
         <div className="stats">
           <Stat icon="chat" tone="violet" label={t("expert.stat.pending")} value={String(open.length)} note={t("expert.stat.pending_note")} />

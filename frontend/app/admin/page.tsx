@@ -87,7 +87,7 @@ export default function AdminPage() {
   return (
     <main className="wide">
       <div className="card">
-        <Header title={t("admin.welcome")} subtitle={t("admin.note")} me={me} lang={lang} setLang={setLang} t={t} />
+        <Header greet title={t("admin.welcome")} subtitle={t("admin.note")} me={me} lang={lang} setLang={setLang} t={t} />
         {error ? <p className="error">{error}</p> : null}
         {!data && !error ? <p className="muted">{t("common.loading")}</p> : null}
         {data ? (

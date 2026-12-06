@@ -16,6 +16,7 @@ export type Me = {
   role: string;
   district: string | null;
   language: string | null;
+  display_name?: string | null;
 };
 
 export type T = (key: string, values?: Record<string, string | number>) => string;
@@ -33,9 +34,13 @@ export function useSession(applyProfile: (language: string | null | undefined) =
         }
         return response.json();
       })
-      .then((data) => {
+      .then(async (data) => {
         if (data) {
-          setMe(data as Me);
+          // The name the person chose at sign-up (private to them).
+          const named = await fetch("/api/me/name")
+            .then((response) => (response.ok ? response.json() : {}))
+            .catch(() => ({}));
+          setMe({ ...(data as Me), display_name: (named as { display_name?: string }).display_name || null });
           applyProfile((data as Me).language);
         }
       })
@@ -82,6 +87,7 @@ const NAV: Record<string, { href: string; key: string; icon: string }[]> = {
 export function Header({
   title,
   subtitle,
+  greet,
   me,
   lang,
   setLang,
@@ -89,6 +95,7 @@ export function Header({
 }: {
   title: string;
   subtitle?: string;
+  greet?: boolean;
   me: Me | null;
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -138,7 +145,7 @@ export function Header({
 
       <div className="topbar">
         <div className="topbar-title">
-          <h1>{title}</h1>
+          <h1>{greet && me?.display_name ? t("common.welcome_name", { name: me.display_name }) : title}</h1>
           <p className="muted">
             {subtitle ||
               (me ? (
@@ -154,8 +161,12 @@ export function Header({
         <div className="topbar-tools">
           <LanguagePicker lang={lang} onChange={setLang} label={t("common.language")} />
           {me ? (
-            <span className="avatar" title={`${me.user_id} · ${t(`role.${me.role}`)}`}>
-              {me.user_id.slice(0, 1)}
+            <span className="avatar-chip" title={`${me.user_id} · ${t(`role.${me.role}`)}`}>
+              <span className="avatar">{(me.display_name || me.user_id).slice(0, 1).toUpperCase()}</span>
+              <span className="avatar-text">
+                <strong>{me.display_name || me.user_id}</strong>
+                <em>{t(`role.${me.role}`)}</em>
+              </span>
             </span>
           ) : null}
           <button type="button" className="icon-button" onClick={logout} aria-label={t("common.log_out")}>

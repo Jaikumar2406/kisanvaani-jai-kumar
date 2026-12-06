@@ -68,6 +68,7 @@ export default function OfficerDashboard() {
     <main className="wide">
       <div className="card">
         <Header
+          greet
           title={t("officer.welcome")}
           subtitle={t("officer.welcome_note", { district })}
           me={me}

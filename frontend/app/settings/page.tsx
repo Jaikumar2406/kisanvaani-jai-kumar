@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { useJson } from "../farmer";
 import { Icon } from "../icons";
@@ -16,6 +17,22 @@ export default function SettingsPage() {
   const { lang, setLang, applyProfile, t } = useI18n();
   const me = useSession(applyProfile);
   const profile = useJson<Profile>("/api/me/profile");
+  const [name, setName] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (me?.display_name) setName(me.display_name);
+  }, [me?.display_name]);
+
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault();
+    const response = await fetch("/api/me/name", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    setSaved(response.ok);
+  }
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -62,6 +79,15 @@ export default function SettingsPage() {
           </section>
           <section className="panel">
             <h2>{t("settings.account")}</h2>
+            <form onSubmit={saveName} className="name-form">
+              <label htmlFor="display">{t("auth.call_you")}</label>
+              <div className="row">
+                <input id="display" value={name} maxLength={40} onChange={(event) => { setName(event.target.value); setSaved(false); }} />
+                <button type="submit" disabled={!name.trim()}>
+                  {saved ? t("settings.saved") : t("settings.save")}
+                </button>
+              </div>
+            </form>
             <dl className="settings-list">
               {rows.map(([label, value]) => (
                 <div key={label}>

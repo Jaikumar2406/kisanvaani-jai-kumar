@@ -287,3 +287,20 @@ def admin_overview(conn) -> dict:
                 "SELECT district, farmers, tickets, open_tickets FROM app.admin_district_counts()").fetchall()
         ],
     }
+
+
+# --- chosen names (sign-up) -----------------------------------------------------
+
+def my_name(conn, user_id: str) -> str | None:
+    row = conn.execute("SELECT display_name FROM app.profiles WHERE user_id = %s", (user_id,)).fetchone()
+    return row[0] if row else None
+
+
+def set_my_name(conn, user_id: str, name: str) -> str:
+    # RLS: the row must be the caller's own (profiles_self policy).
+    conn.execute(
+        "INSERT INTO app.profiles (user_id, display_name) VALUES (%s, %s) "
+        "ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, updated_at = now()",
+        (user_id, name),
+    )
+    return name

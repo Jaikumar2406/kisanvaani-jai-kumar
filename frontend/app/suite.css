@@ -1459,3 +1459,164 @@ button.danger {
 .village-bars i.bar-amber {
   background: linear-gradient(90deg, #ffd8a8, #f08c00);
 }
+
+/* --- sign in / sign up ---------------------------------------------------------------------------- */
+button.role-main.selected {
+  border-color: var(--green-600);
+  background: linear-gradient(180deg, #ffffff, var(--green-100));
+  box-shadow: 0 0 0 3px rgba(47, 158, 68, 0.18);
+}
+
+.auth-panel {
+  max-width: 560px;
+  margin: 22px auto 0;
+  padding: 22px 24px;
+  border-radius: 18px;
+  border: 1px solid #e3eee1;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(16, 41, 26, 0.08);
+}
+
+.auth-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.auth-head > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-head .muted {
+  margin: 0;
+}
+
+.auth-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-steps li {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #eef2ec;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.auth-steps li.done {
+  background: var(--green-600);
+  color: #fff;
+}
+
+.auth-panel form > button[type="submit"],
+.auth-panel .created > button {
+  width: 100%;
+}
+
+.auth-panel .row button {
+  flex: 1;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-row select,
+.auth-panel select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.small-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+
+input.code-input {
+  font-size: 24px;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.created {
+  text-align: center;
+}
+
+.new-id {
+  margin: 8px 0;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--green-700);
+}
+
+.avatar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.avatar-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.avatar-text strong {
+  font-size: 14px;
+}
+
+.avatar-text em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 900px) {
+  .avatar-text {
+    display: none;
+  }
+
+  .avatar-chip {
+    padding: 0;
+    border: none;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.name-form {
+  margin-bottom: 14px;
+}
+
+.name-form .row {
+  flex-wrap: nowrap;
+}
+
+.name-form .row button {
+  margin: 0;
+  white-space: nowrap;
+}

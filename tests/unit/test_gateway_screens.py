@@ -156,3 +156,36 @@ def test_officers_may_search_the_knowledge_base_but_farmers_may_not(calls, monke
     assert _client("F0036").post("/kb/search", json={"query": "soybean rust"}).status_code == 403
     assert _client("S008").post("/kb/search", json={"query": "soybean rust"}).status_code == 200
     assert calls[-1][3]["include_superseded"] is False
+
+
+def test_send_code_needs_a_known_id_or_a_phone(calls, monkeypatch):
+    client = TestClient(gateway_main.app)
+    monkeypatch.setattr(gateway_main, "lookup_identity", lambda _settings, login_id: ACCOUNTS.get(login_id))
+    assert client.post("/auth/code", json={"id": "F0036"}).json()["sent"] is True
+    assert client.post("/auth/code", json={"id": "F9999"}).status_code == 404
+    assert client.post("/auth/code", json={"phone": "12"}).status_code == 400
+    assert client.post("/auth/code", json={"phone": "+91 98765 43210"}).status_code == 200
+
+
+def test_signup_needs_the_code_and_a_known_district(calls, monkeypatch):
+    created = []
+    monkeypatch.setattr(gateway_main, "known_districts", lambda _settings: ["Erode", "Indore"])
+    monkeypatch.setattr(gateway_main, "create_farmer_account",
+                        lambda _settings, district, language, name: created.append((district, language, name)) or "F1001")
+    client = TestClient(gateway_main.app)
+    body = {"name": "  Meena   Devi ", "phone": "9876543210", "district": "Erode", "language": "ta", "code": "000000"}
+    assert client.post("/auth/signup", json=body).status_code == 401
+    assert client.post("/auth/signup", json={**body, "code": "123456", "district": "Atlantis"}).status_code == 400
+    response = client.post("/auth/signup", json={**body, "code": "123456"})
+    assert response.status_code == 200 and response.json()["id"] == "F1001"
+    assert created == [("Erode", "ta", "Meena Devi")]
+    me = client.get("/auth/me").json()
+    assert (me["user_id"], me["role"], me["district"]) == ("F1001", "farmer", "Erode")
+
+
+def test_signup_cannot_create_staff(calls, monkeypatch):
+    monkeypatch.setattr(gateway_main, "known_districts", lambda _settings: ["Erode"])
+    client = TestClient(gateway_main.app)
+    body = {"name": "x", "phone": "9876543210", "district": "Erode", "language": "en", "code": "123456", "role": "admin"}
+    monkeypatch.setattr(gateway_main, "create_farmer_account", lambda *args: "F1002")
+    assert client.post("/auth/signup", json=body).json()["role"] == "farmer"
