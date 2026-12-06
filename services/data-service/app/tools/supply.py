@@ -94,16 +94,18 @@ def get_depot_stock(
     return ToolResult(facts=facts, sources=[source], caveats=caveats, status="ok")
 
 
-def get_cold_storage(conn, *, crop: str, district: str) -> ToolResult:
+def get_cold_storage(conn, *, crop: str | None, district: str) -> ToolResult:
+    # The place may be a district (Nashik) or a facility location (Lasalgaon).
     rows = conn.execute(
         "SELECT facility_id, name, location, capacity_quintal, free_quintal, "
         "rate_rs_per_quintal_per_month, suitable_for, min_booking_quintal, last_updated "
         "FROM ops.cold_storage WHERE lower(suitable_for) LIKE '%%' || lower(%s) || '%%' "
-        "AND lower(district) = lower(%s) ORDER BY facility_id",
-        (crop, district),
+        "AND (lower(district) = lower(%s) OR lower(location) = lower(%s)) ORDER BY facility_id",
+        (crop or "", district, district),
     ).fetchall()
     if not rows:
-        return ToolResult(status="not_listed", caveats=[f"no cold storage for {crop} in {district}"])
+        what = f" for {crop}" if crop else ""
+        return ToolResult(status="not_listed", caveats=[f"no cold storage{what} in {district}"])
 
     facts: list[Fact] = [Fact(key="facility_count", value=len(rows))]
     caveats: list[str] = []

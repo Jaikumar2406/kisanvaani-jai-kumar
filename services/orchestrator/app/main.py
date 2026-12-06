@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .config import get_settings
 from .graph import build_graph
+from .intent import GeminiClient
 from .knowledge_client import KnowledgeClient
 from .tools_client import ToolClient
 
@@ -34,7 +35,12 @@ def run(body: RunRequest, authorization: str | None = Header(default=None)) -> d
     settings = get_settings()
     tool_client = ToolClient(settings.data_service_url, token)
     knowledge_client = KnowledgeClient(settings.rag_service_url, token)
-    graph = build_graph(tool_client, knowledge_client)
+    intent_llm = (
+        GeminiClient(settings.gemini_api_key, settings.gemini_model)
+        if settings.gemini_api_key
+        else None
+    )
+    graph = build_graph(tool_client, knowledge_client, intent_llm)
 
     initial = {
         "request_id": uuid.uuid4().hex,

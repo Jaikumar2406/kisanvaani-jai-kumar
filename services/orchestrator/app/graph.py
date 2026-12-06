@@ -1,120 +1,90 @@
 """LangGraph pipeline: understand -> safety -> plan -> agents -> compose -> safety.
 
-M3 uses template answers and stub safety; the graph shape already matches LLD 4.2.
+M6 replaces the M3 two-agent switch with the planner, agent registry and a2a
+router. Safety is still a stub until M7.
 """
 
 from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
-from common.models import Fact, Source
-
-from .agents.market import run_market
-from .agents.supply import run_supply
-from .agents.knowledge import run_knowledge, wants_history
+from . import trace as trace_helpers
+from .agents.base import AgentContext
 from .composer import compose as compose_answer
-from .plan import plan_agents
+from .intent import classify
+from .planner import plan_agents
+from .runner import run_plan
 from .safety import check_input, check_output
 from .state import RunState
-from .understand import understand
-
-AGENTS = {"market": run_market, "supply_chain": run_supply}
 
 
-def _dedupe_sources(sources: list[Source]) -> list[Source]:
-    seen: set[tuple] = set()
-    unique: list[Source] = []
-    for source in sources:
-        key = (source.type, source.name, source.file, source.as_of)
-        if key not in seen:
-            seen.add(key)
-            unique.append(source)
-    return unique
-
-
-def build_graph(tool_client, knowledge_client=None):
+def build_graph(tool_client, knowledge_client=None, intent_llm=None):
     def understand_node(state: RunState) -> dict:
         text = (state.get("input") or {}).get("text", "")
         hint = (state.get("input") or {}).get("language_hint")
-        result = understand(text, hint, state.get("identity", {}))
+        parsed = classify(text, hint, state.get("identity", {}), llm=intent_llm)
         trace = list(state.get("trace") or [])
-        trace.append({"step": "understand", "detail": {"intents": result["intents"], "slots": result["slots"]}})
-        return {**result, "trace": trace}
+        trace_helpers.add(
+            trace,
+            "understand",
+            {"intents": parsed.intents, "slots": parsed.slots, "language": parsed.language},
+        )
+        return {
+            "intents": parsed.intents,
+            "slots": parsed.slots,
+            "language": parsed.language,
+            "trace": trace,
+        }
 
     def safety_input_node(state: RunState) -> dict:
         text = (state.get("input") or {}).get("text", "")
         verdict = check_input(text)
         trace = list(state.get("trace") or [])
-        trace.append({"step": "safety_input", "detail": {"verdict": verdict.verdict}})
+        trace_helpers.add(trace, "safety_input", {"verdict": verdict.verdict})
         return {"verdict": verdict.model_dump(), "trace": trace}
 
     def plan_node(state: RunState) -> dict:
         plan = plan_agents(state.get("intents", []))
         trace = list(state.get("trace") or [])
-        trace.append({"step": "plan", "detail": {"agents": plan}})
+        trace_helpers.add(trace, "plan", {"agents": plan})
         return {"plan": plan, "trace": trace}
 
     def run_agents_node(state: RunState) -> dict:
-        identity = state.get("identity", {})
-        slots = state.get("slots", {})
-        results = []
-        facts: list[Fact] = []
-        sources: list[Source] = []
-        caveats: list[str] = []
-        for name in state.get("plan", []):
-            if name == "knowledge":
-                text = (state.get("input") or {}).get("text", "")
-                result = run_knowledge(
-                    knowledge_client,
-                    identity,
-                    text,
-                    include_superseded=wants_history(text),
-                    commodity=slots.get("commodity"),
-                )
-            else:
-                result = AGENTS[name](tool_client, identity, slots)
-            results.append(result)
-            facts.extend(result.facts)
-            sources.extend(result.sources)
-            caveats.extend(result.caveats)
-
-        confidences = [result.confidence for result in results]
-        confidence = min(confidences) if confidences else 0.0
-        trace = list(state.get("trace") or [])
-        trace.append(
-            {
-                "step": "run_agents",
-                "detail": {"statuses": {result.agent: result.status for result in results}},
-            }
+        text = (state.get("input") or {}).get("text", "")
+        ctx = AgentContext(
+            tool_client=tool_client,
+            knowledge_client=knowledge_client,
+            identity=state.get("identity", {}),
+            slots=state.get("slots", {}),
+            text=text,
+            language=state.get("language", "en"),
         )
-        return {
-            "results": results,
-            "facts": facts,
-            "sources": _dedupe_sources(sources),
-            "caveats": list(dict.fromkeys(caveats)),
-            "confidence": confidence,
-            "trace": trace,
-        }
+        trace = list(state.get("trace") or [])
+        return run_plan(state.get("plan", []), ctx, trace)
 
     def compose_node(state: RunState) -> dict:
         answer = compose_answer(state)
         trace = list(state.get("trace") or [])
-        trace.append({"step": "compose", "detail": {"chars": len(answer)}})
+        trace_helpers.add(trace, "compose", {"chars": len(answer)})
         return {"answer_text": answer, "trace": trace}
 
     def safety_output_node(state: RunState) -> dict:
-        verdict = check_output(state.get("answer_text", ""), state.get("facts", []), state.get("sources", []))
+        verdict = check_output(
+            state.get("answer_text", ""), state.get("facts", []), state.get("sources", [])
+        )
         trace = list(state.get("trace") or [])
-        trace.append({"step": "safety_output", "detail": {"verdict": verdict.verdict}})
+        trace_helpers.add(trace, "safety_output", {"verdict": verdict.verdict})
         return {"verdict": verdict.model_dump(), "trace": trace}
 
     def finalize_node(state: RunState) -> dict:
         results = state.get("results", [])
         needs_info = [slot for result in results for slot in result.missing]
         verdict = state.get("verdict") or {"verdict": "PASS"}
+        # Any agent that hands over to a person makes the whole request escalated.
+        escalated = any(result.status == "escalate" for result in results)
         response = {
             "query_id": state.get("request_id", ""),
-            "outcome": "answered",
+            "outcome": "escalated" if escalated else "answered",
             "language": state.get("language", "en"),
             "transcript": None,
             "answer_text": state.get("answer_text", ""),

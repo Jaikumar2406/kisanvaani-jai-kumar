@@ -92,9 +92,10 @@ def test_pest_question_is_not_mistaken_for_a_price_question():
 
 
 def test_knowledge_answer_carries_document_source():
+    # Since M6 a pest question goes to the crop_health agent, which quotes the guide.
     knowledge = FakeKnowledge()
     response = _run("What pests attack soybean and what is the dose?", knowledge)
-    assert "According to the knowledge base" in response["answer_text"]
+    assert "From the crop guide" in response["answer_text"]
     assert "तना मक्खी" in response["answer_text"]
     assert response["sources"][0]["file"] == "soybean_guide_hi.pdf"
     assert response["sources"][0]["doc_id"] == "KB-CROP-SOY-HI"

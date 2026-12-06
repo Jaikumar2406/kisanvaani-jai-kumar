@@ -1,34 +1,34 @@
-"""Knowledge agent: answer advisory questions from cited document excerpts."""
+"""Knowledge agent: answer policy and advisory questions from cited excerpts."""
 
 from __future__ import annotations
 
 from common.models import Fact, Source
 
-from ..state import AgentResult
+from ..language import has_any
+from .base import AgentContext
+from .schemas import AgentResult
 
 HISTORY_WORDS = [
     "2025", "previous", "old", "earlier", "history", "superseded", "changed", "change",
-    "पहले", "पुराना", "बदलाव", "इतिहास", "बदल", "जुना",
+    "पहले", "पुराना", "पुरानी", "बदला", "बदल", "जुनी", "मागील",
 ]
 
 DOMAIN_WORDS = {
-    "schemes": ["subsidy", "scheme", "सब्सिडी", "योजना", "अनुदान"],
-    "finance": ["insurance", "claim", "loan", "kcc", "credit", "बीमा", "दावा", "ऋण", "कर्ज", "विमा"],
-    "crop_health": ["pest", "disease", "spray", "dose", "fungus", "insect", "कीट", "रोग", "छिड़काव", "मात्रा", "दवा", "कीड", "फवारणी"],
-    "supply_chain": ["order", "delivery", "storage", "depot", "stock", "ऑर्डर", "डिलीवरी", "भंडारण", "साठवण", "स्टॉक"],
-    "inputs": ["pesticide safety", "protective", "safety", "सुरक्षा"],
+    "schemes": ["subsidy", "scheme", "सब्सिडी", "योजना", "अनुदान", "ड्रिप", "ठिबक"],
+    "finance": ["insurance", "claim", "loan", "kcc", "credit", "बीमा", "दावा", "कर्ज़", "ऋण"],
+    "crop_health": ["pest", "disease", "spray", "dose", "fungus", "insect", "कीट", "रोग", "बीमारी"],
+    "supply_chain": ["order", "delivery", "storage", "depot", "stock", "ऑर्डर", "शीतगृह", "डिपो"],
+    "inputs": ["pesticide safety", "protective", "safety", "दवा"],
 }
 
 
 def wants_history(text: str) -> bool:
-    lowered = (text or "").lower()
-    return any(word in lowered for word in HISTORY_WORDS)
+    return has_any(text, HISTORY_WORDS)
 
 
 def infer_domain(text: str) -> str | None:
-    lowered = (text or "").lower()
     for domain, words in DOMAIN_WORDS.items():
-        if any(word in lowered for word in words):
+        if has_any(text, words):
             return domain
     return None
 
@@ -66,11 +66,7 @@ def run_knowledge(
 
     results = response.get("results", [])
     if commodity and domain in ("crop_health", "inputs"):
-        results = [
-            result
-            for result in results
-            if not result.get("crop") or result.get("crop") == commodity
-        ]
+        results = [result for result in results if not result.get("crop") or result.get("crop") == commodity]
         if not results:
             return AgentResult(
                 agent="knowledge",
@@ -101,13 +97,7 @@ def run_knowledge(
         title = result.get("title") or "Document"
         if result.get("is_current") is False:
             title = f"{title} (superseded)"
-        facts.append(
-            Fact(
-                key=f"knowledge_{index}",
-                value=result.get("text", ""),
-                source_ids=[index],
-            )
-        )
+        facts.append(Fact(key=f"knowledge_{index}", value=result.get("text", ""), source_ids=[index]))
         sources.append(
             Source(
                 type="doc",
@@ -127,4 +117,14 @@ def run_knowledge(
         facts=facts,
         sources=sources,
         confidence=min(max(best, 0.0), 1.0),
+    )
+
+
+def run(ctx: AgentContext) -> AgentResult:
+    return run_knowledge(
+        ctx.knowledge_client,
+        ctx.identity,
+        ctx.text,
+        include_superseded=wants_history(ctx.text),
+        commodity=ctx.crop,
     )

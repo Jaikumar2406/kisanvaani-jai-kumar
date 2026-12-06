@@ -79,7 +79,7 @@ class DepotStockArgs(BaseModel):
 
 
 class ColdStorageArgs(BaseModel):
-    crop: str = Field(min_length=1)
+    crop: str | None = None
     district: str = Field(min_length=1)
 
 

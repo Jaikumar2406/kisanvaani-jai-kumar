@@ -42,9 +42,9 @@ class _Conn:
 def test_my_orders_builds_facts_and_source():
     rows = [
         ("O1", "D01", "Urea", Decimal("2"), "bag", Decimal("534"), "delivered",
-         date(2026, 11, 20), date(2026, 11, 22), date(2026, 11, 23)),
+         date(2026, 11, 20), date(2026, 11, 22), date(2026, 11, 23), "upi", None),
         ("O2", "D01", "Seed", Decimal("1"), "bag", Decimal("800"), "pending",
-         date(2026, 11, 25), date(2026, 11, 30), None),
+         date(2026, 11, 25), date(2026, 11, 30), None, "member_credit", "Out of stock at depot"),
     ]
     conn = _Conn(rows)
 
@@ -55,6 +55,9 @@ def test_my_orders_builds_facts_and_source():
     assert facts["order_count"] == 2
     assert facts["order:O1:status"] == "delivered"
     assert float(facts["order:O2:amount_rs"]) == 800.0
+    assert facts["order:O2:payment_mode"] == "member_credit"
+    assert facts["order:O2:delay_reason"] == "Out of stock at depot"
+    assert "order:O1:delay_reason" not in facts
     assert result.sources[0].type == "table"
     assert result.sources[0].file == "orders.csv"
     assert result.sources[0].as_of == "2026-11-25"

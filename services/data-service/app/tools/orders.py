@@ -12,7 +12,7 @@ def _as_float(value):
 def get_my_orders(conn, *, farmer_id: str, status: str | None = None) -> ToolResult:
     query = (
         "SELECT order_id, depot_id, item_name, qty, unit, amount_rs, status, "
-        "ordered_on, expected_delivery, delivered_on "
+        "ordered_on, expected_delivery, delivered_on, payment_mode, delay_reason "
         "FROM farmer.orders WHERE farmer_id = %s"
     )
     params: list = [farmer_id]
@@ -28,7 +28,10 @@ def get_my_orders(conn, *, farmer_id: str, status: str | None = None) -> ToolRes
 
     facts: list[Fact] = [Fact(key="order_count", value=len(rows))]
     latest_ordered: str | None = None
-    for order_id, _depot, item, _qty, _unit, amount, order_status, ordered, expected, delivered in rows:
+    for (
+        order_id, _depot, item, _qty, _unit, amount, order_status, ordered, expected, delivered,
+        payment_mode, delay_reason,
+    ) in rows:
         facts.append(Fact(key=f"order:{order_id}:status", value=order_status or ""))
         facts.append(Fact(key=f"order:{order_id}:item", value=item or ""))
         number = _as_float(amount)
@@ -37,6 +40,10 @@ def get_my_orders(conn, *, farmer_id: str, status: str | None = None) -> ToolRes
         facts.append(Fact(key=f"order:{order_id}:ordered_on", value=str(ordered) if ordered else ""))
         facts.append(Fact(key=f"order:{order_id}:expected_delivery", value=str(expected) if expected else ""))
         facts.append(Fact(key=f"order:{order_id}:delivered_on", value=str(delivered) if delivered else ""))
+        if payment_mode:
+            facts.append(Fact(key=f"order:{order_id}:payment_mode", value=payment_mode))
+        if delay_reason:
+            facts.append(Fact(key=f"order:{order_id}:delay_reason", value=delay_reason))
         if ordered and (latest_ordered is None or str(ordered) > latest_ordered):
             latest_ordered = str(ordered)
 

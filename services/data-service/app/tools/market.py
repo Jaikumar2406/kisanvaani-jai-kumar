@@ -116,7 +116,9 @@ def get_latest_price(
         "FROM market.mandi_prices "
         "WHERE lower(commodity) = lower(%s) "
         "AND (lower(district) = lower(%s) OR lower(mandi) = lower(%s)) "
-        "ORDER BY date DESC LIMIT 1",
+        # Several mandis can share a district (Nashik onion); break the tie by name
+        # so the answer is stable, and the mandi is named in the facts.
+        "ORDER BY date DESC, mandi LIMIT 1",
         (commodity, district, district),
     ).fetchone()
     if row is None:

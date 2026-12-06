@@ -40,7 +40,8 @@ def get_msp(conn, *, commodity: str, season: str | None = None) -> ToolResult:
     )
     params: list = [commodity]
     if season:
-        query += " AND lower(season) = lower(%s)"
+        # "rabi" matches the stored "rabi 2027-28".
+        query += " AND lower(season) LIKE lower(%s) || '%%'"
         params.append(season)
     query += " ORDER BY season DESC"
 

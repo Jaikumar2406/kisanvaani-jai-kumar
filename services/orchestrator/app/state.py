@@ -1,22 +1,12 @@
-"""RunState and AgentResult for the orchestrator graph."""
+"""RunState for the orchestrator graph. AgentResult lives with the agents."""
 
 from __future__ import annotations
 
-from typing import Literal, TypedDict
-
-from pydantic import BaseModel, Field
+from typing import TypedDict
 
 from common.models import Fact, Source
 
-
-class AgentResult(BaseModel):
-    agent: str
-    status: Literal["ok", "needs_info", "cannot_answer", "escalate"]
-    facts: list[Fact] = Field(default_factory=list)
-    sources: list[Source] = Field(default_factory=list)
-    caveats: list[str] = Field(default_factory=list)
-    confidence: float = 0.0
-    missing: list[str] = Field(default_factory=list)
+from .agents.schemas import AgentResult
 
 
 class RunState(TypedDict, total=False):

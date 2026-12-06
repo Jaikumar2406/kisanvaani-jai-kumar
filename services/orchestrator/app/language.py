@@ -18,6 +18,40 @@ HINDI_ROMAN = {
 }
 
 
+# Python's \w does not cover Indic vowel signs (matras), so "पत्तियों" would split
+# into pieces. Treat the Devanagari to Sinhala blocks (Hindi, Marathi, Telugu,
+# Tamil) as word characters too.
+WORD_CHARS = r"\w\u0900-\u0DFF"
+WORD = re.compile(rf"[{WORD_CHARS}]+")
+
+_PATTERNS: dict[str, re.Pattern] = {}
+
+
+def _pattern(word: str) -> re.Pattern:
+    """Match a lexicon word at a word start, so "rice" does not hit "price".
+
+    Indic words keep matching their inflected forms ("நெல்" in "நெல்லில்"). A
+    trailing ``$`` asks for a whole word, e.g. ``बीमा$`` must not hit ``बीमारी``.
+    """
+
+    pattern = _PATTERNS.get(word)
+    if pattern is None:
+        whole = word.endswith("$")
+        body = re.escape(word.rstrip("$").lower())
+        pattern = re.compile(rf"(?<![{WORD_CHARS}]){body}" + (rf"(?![{WORD_CHARS}])" if whole else ""))
+        _PATTERNS[word] = pattern
+    return pattern
+
+
+def has_any(text: str, words) -> bool:
+    lowered = (text or "").lower()
+    return any(_pattern(word).search(lowered) for word in words)
+
+
+def find_word(text: str, word: str) -> bool:
+    return has_any(text, [word])
+
+
 def detect_language(text: str, hint: str | None, identity_language: str | None = None) -> str:
     if hint:
         return hint

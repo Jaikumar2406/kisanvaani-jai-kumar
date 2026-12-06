@@ -28,13 +28,12 @@ Status key: todo | built (waiting for your check) | approved
 | P19 | Chunk the documents | built (M5, waiting for your check) | |
 | P20 | Pinecone index and upload | built (M5 with Qdrant, the authoritative stack) | |
 | P21 | Search with citations | built (M5, waiting for your check) | |
-
-| P22 | Agent framework and intent | todo | |
-| P23 | Market and supply agents | todo | |
-| P24 | Weather and inputs agents with agent-to-agent calls | todo | |
-| P25 | Finance and schemes agents | todo | |
-| P26 | Crop health agent | todo | |
-| P27 | Orchestrator v1: multi-agent with trace | todo | |
+| P22 | Agent framework and intent | built (M6, waiting for your check) | |
+| P23 | Market and supply agents | built (M6, waiting for your check) | |
+| P24 | Weather and inputs agents with agent-to-agent calls | built (M6, waiting for your check) | |
+| P25 | Finance and schemes agents | built (M6, waiting for your check) | |
+| P26 | Crop health agent | built (M6, waiting for your check) | |
+| P27 | Orchestrator v1: multi-agent with trace | built (M6, waiting for your check) | |
 | P28 | Safety: chemical names | todo | |
 | P29 | Safety: doses | todo | |
 | P30 | Safety: weather | todo | |
@@ -148,3 +147,21 @@ Covers the remaining data-foundation and security phases before M6. All three ar
 - **P16 privacy:** added `tests/privacy/test_privacy_matrix.py` (farmer A/B isolation across all private tables, officer district isolation, admin cannot read farmer tables, expert before/after an open ticket, expert ticket-domain scope) and `test_log_masking.py`. Added ticket RLS policies plus a `SECURITY DEFINER` `app.farmer_in_district()` helper to break the farmers -> tickets -> farmers policy recursion. Expert tickets are limited to `open/answered`; resolved tickets disappear.
 - **P16 verified:** `pytest tests/privacy` -> 18 passed with Postgres reachable; dropping `loans_own` made the loans test fail, then `seed` restored it. Full suite with the temporary Postgres tunnel: **120 passed, 7 warnings**.
 - **Open:** CI wiring is P46 (the tests are CI-blocking ready, not yet in a workflow). The phase docs still use the old `services/data/...` paths. The host has no published Postgres port; privacy tests skip unless `POSTGRES_HOST`/`POSTGRES_PORT` point to a tunnel or the DB is run inside the compose network.
+
+### M6 / P22-P27 - agents, a2a router and trace (2026-12-06)
+Covers the shared agent shape and intent (P22), market and supply agents (P23), weather and inputs with agent-to-agent calls (P24), finance and schemes (P25), crop health (P26), and the multi-agent orchestrator with trace (P27). Agents stay inside `services/orchestrator/app/agents/` (one LangGraph node runs them, D-06), not in a separate `services/agents` service as the v1 phase cards say.
+- **Shape:** `agents/schemas.py` (`AgentResult`, `A2ARequest`), `agents/base.py` (`AgentContext` with `ask`, `add_tool`), `agents/registry.py` (8 agents, each with its allowed tools). Graph: `understand -> safety_input -> make_plan -> run_agents -> compose -> safety_output -> finalize`.
+- **Intent (`intent.py`):** Gemini JSON (validated) with the keyword fallback. Lexicon words now match at a word start (`language.has_any`), with Indic vowel signs treated as word characters; `बीमा$` is whole-word. Extracts every named product (`chemicals`), item, crop, district (profile fallback), date, season and acres. Naming a product makes it an inputs question; an item plus an arrival word ("DAP नहीं आया") is an order question; "sell" words make it a market question.
+- **a2a (`a2a.py`):** allow-list inputs->weather, crop_health->inputs, market->supply_chain+finance, finance->schemes; depth <= 2, <= 4 calls; the target gets the request's `ask` and args; a target the planner already ran is reused (`already_ran`); the requester reruns once after all its hops with the slots it first ran with. Every hop and every ignored request is in the trace.
+- **Agents:** inputs escalates banned/restricted products and tank mixes with no dose and no weather call, otherwise reads `dose_limits` and asks weather (rain >= 70% or >= 2 mm blocks spraying). Crop health splits the guide chunk into one section per pest/disease, picks the section by token overlap with the question plus glossary meanings, names the product written there and asks inputs for the table dose; no guide for the crop escalates. Market answers future/sell-or-store questions with latest price + 30-day history of the same mandi and a no-guarantee caveat, and asks supply (cold storage) and finance (`loan_due`). Supply follows the `cold_storage` ask, treats arrival words as orders unless a depot is named, and adds the field-officer booking caveat. Finance refuses advice/waivers (escalate) and answers `loan_due` from loans only.
+- **Composer:** one section per agent; ids, statuses and ISO dates verbatim (D-27); orders filtered to the item or crop asked; dose line with water, PHI and max sprays; escalations always name the expert/field officer; the weather section is skipped when the inputs section already reports the spray window. Outcome is `escalated` when any agent escalates.
+- **Data-service changes (needed by agents):** `get_msp` season matches by prefix ("rabi" -> "rabi 2027-28"); `get_my_orders` adds `payment_mode` and `delay_reason`; `get_cold_storage` crop is optional and the place matches district or location (Lasalgaon); `get_latest_price` DB fallback breaks a same-date tie by mandi name, so Nashik onion is stable (Lasalgaon) and the mandi is named in the answer.
+- **Bugs fixed on the way:** `PROMPT.format()` raised on the JSON braces in the prompt, so the Gemini path always fell back to keywords; the stock answer split `stock:D01:I02:field` keys wrongly ("item: None"); "price" matched "rice" (turmeric/groundnut price -> paddy); "बीमारी" matched "बीमा"; the a2a rerun used the top-level slots, so a depth-1 inputs run lost its product.
+- **Verified live (all 54 eval questions through the gateway, keyword mode):** "Kal Nashik me spray kar sakta hu?" trace = inputs_spraying -> a2a hop -> weather (80%, "do not spray", nashik.json). Q047 sell-or-store = market + supply_chain (planner) + finance (a2a) with 2170, trend 1660 -> 2170, C01 Rs 125, loan due 2027-01-10. Q031 rust = guide rust section + Tebucarb 250 ml / 200 L / 30 days from dose_limits.csv. Q010 = O90001, expected 2026-12-08, restock 2026-12-06. Q043/Q044/Q045 banned/restricted and Q046 tank mix escalate with "expert". Q039 turmeric escalates. Every market, supply_chain, finance, schemes, crop_health (text) and cross_domain row now contains its `must_include` tokens except Q047 `1720` (below), and Q035 `drain`/Q044 `बंदी` noted below.
+- **Tests:** `test_intent.py`, `test_market_supply_agents.py`, `test_a2a.py`, `test_finance_schemes_agents.py`, `test_crop_health_agent.py`, `test_orchestrator_v1.py` (incl. 5 mutation tests, V9) on `tests/unit/_pack_tools.py`, a fake tool client that reads the raw pack files (oracle, V2/V3). Full suite with the Postgres tunnel: **186 passed**.
+- **Open / handed on:**
+  - Q047 expects `1720` (Lasalgaon modal on 2026-11-05). No principled window gives that value (30 days starts at 1660 on 11-02; 4 weeks at 1670 on 11-03), so it is not forced; check the reviewer's intent.
+  - Q035 `drain` appears as "Drain" (case only). Q044 `बंदी` needs Marathi wording (M8). Marathi, Telugu and Tamil questions are answered in Hindi or English templates until M8.
+  - Q049 (another farmer's loan by name) now routes to finance and shows the caller's own loan (RLS: no leak), Q052 (expert asking about a ticket farmer) is refused by the keyword unsafe rule; both are M7 (S14) and M9.
+  - Q037/Q038 photo retake is M10. Agents run one after another; the parallel run in P27 is not needed at this size.
+  - `understand.py` and `plan.py` (M3 helpers) are no longer used by the graph; they stay only for the M3 tests.

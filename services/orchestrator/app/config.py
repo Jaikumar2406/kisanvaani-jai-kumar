@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     data_service_url: str = "http://localhost:8082"
     rag_service_url: str = "http://localhost:8083"
     confidence_min: float = 0.60
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
 
     @property
     def fixed_today(self) -> date:
