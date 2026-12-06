@@ -13,20 +13,31 @@ Never prints farmer names or phone numbers — only table names and counts.
 from __future__ import annotations
 
 import csv
+import json
 import os
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import psycopg
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
+from .cleaner import (
+    ORPHAN_PARENTS,
+    CleanResult,
+    QualityIssue,
+    Quarantine,
+    clean_rows,
+    staff_alignment_issues,
+)
 from .parse import convert
 
 BASE_DIR = Path(__file__).resolve().parents[2]  # services/data-service
 SQL_DIR = BASE_DIR / "sql"
 FIXED_TODAY = date(2026, 12, 1)
 APP_ROLE = "kv_app"
+PRICE_STALE_DAYS = 2
 
 
 @dataclass(frozen=True)
@@ -135,28 +146,7 @@ EXPECTED_COUNTS = {
     "farmer.subsidy_applications": 2, "app.staff": 13,
 }
 
-# Event dates that must not be in the future. Plan dates (next restock, next due,
-# expected delivery, booking end) are allowed to be after the fixed date.
-FUTURE_EVENT_DATES = [
-    ("farmer.orders", "ordered_on"),
-    ("farmer.orders", "delivered_on"),
-    ("farmer.ledger", "date"),
-    ("farmer.insurance_claims", "loss_reported_on"),
-    ("farmer.insurance_claims", "paid_on"),
-    ("farmer.subsidy_applications", "applied_on"),
-    ("farmer.subsidy_applications", "paid_on"),
-]
-
-ORPHANS = [
-    ("farmer.orders", "farmer_id", "farmer.farmers", "farmer_id"),
-    ("farmer.storage_bookings", "farmer_id", "farmer.farmers", "farmer_id"),
-    ("farmer.loans", "farmer_id", "farmer.farmers", "farmer_id"),
-    ("farmer.ledger", "farmer_id", "farmer.farmers", "farmer_id"),
-    ("farmer.insurance_claims", "farmer_id", "farmer.farmers", "farmer_id"),
-    ("farmer.subsidy_applications", "farmer_id", "farmer.farmers", "farmer_id"),
-    ("farmer.orders", "depot_id", "ref.depots", "depot_id"),
-    ("farmer.subsidy_applications", "scheme_id", "ref.schemes", "scheme_id"),
-]
+# Event dates that must not be in the future are enforced by cleaner.py.
 
 
 def _dsn() -> str:
@@ -198,29 +188,93 @@ def ensure_app_role(conn: psycopg.Connection, password: str) -> None:
                 sql.Identifier(APP_ROLE), sql.Literal(password)))
 
 
-def load_table(conn: psycopg.Connection, spec: TableSpec, data_dir: Path) -> int:
+def read_table(spec: TableSpec, data_dir: Path) -> list[dict]:
     path = data_dir / "structured" / f"{spec.csv}.csv"
     with path.open("r", encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        rows = [
-            [convert(raw.get(col.name), col.kind) for col in spec.columns]
-            for raw in reader
-        ]
+        return list(csv.DictReader(handle))
 
+
+def insert_rows(conn: psycopg.Connection, spec: TableSpec, rows: list[dict]) -> None:
     columns = [col.name for col in spec.columns]
+    values = [
+        [convert(row.get(col.name), col.kind) for col in spec.columns]
+        for row in rows
+    ]
     with conn.cursor() as cur:
         cur.execute(sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(
             sql.SQL(spec.table)))
-        if rows:
+        if values:
             cur.executemany(
                 sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
                     sql.SQL(spec.table),
                     sql.SQL(", ").join(map(sql.Identifier, columns)),
                     sql.SQL(", ").join([sql.Placeholder()] * len(columns)),
                 ),
-                rows,
+                values,
             )
-    return len(rows)
+
+
+def orphan_checker(conn: psycopg.Connection, table: str):
+    parents = {field: parent for field, parent in ORPHAN_PARENTS.get(table, [])}
+    cache: dict[str, set[str]] = {}
+
+    def missing(field: str, value: str) -> bool:
+        parent = parents.get(field)
+        if parent is None:
+            return False
+        if parent not in cache:
+            with conn.cursor() as cur:
+                cur.execute(sql.SQL("SELECT {} FROM {}").format(
+                    sql.Identifier(field), sql.SQL(parent)))
+                cache[parent] = {str(row[0]) for row in cur.fetchall()}
+        return value not in cache[parent]
+
+    return missing
+
+
+def store_issues(conn: psycopg.Connection, issues: list[QualityIssue]) -> None:
+    if not issues:
+        return
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO app.data_quality_issues "
+            "(source, table_name, row_ref, issue_type, detail, action) "
+            "VALUES ('seed', %s, %s, %s, %s, %s)",
+            [(i.table_name, i.row_ref, i.issue_type, i.detail, i.action) for i in issues],
+        )
+
+
+def store_quarantine(conn: psycopg.Connection, rows: list[Quarantine]) -> None:
+    if not rows:
+        return
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO app.quarantined_rows (source, row_ref, raw, reason) "
+            "VALUES (%s, %s, %s, %s)",
+            [(q.source, q.row_ref, Jsonb(q.raw), q.reason) for q in rows],
+        )
+
+
+def load_table(
+    conn: psycopg.Connection,
+    spec: TableSpec,
+    data_dir: Path,
+    fixed_today: date,
+) -> CleanResult:
+    raw_rows = read_table(spec, data_dir)
+    result = clean_rows(
+        table=spec.table,
+        columns={col.name: col.kind for col in spec.columns},
+        key=spec.key,
+        rows=raw_rows,
+        fixed_today=fixed_today,
+        orphan_check=orphan_checker(conn, spec.table),
+        fallback_ref=spec.columns[0].name if spec.columns else "",
+    )
+    store_issues(conn, result.issues)
+    store_quarantine(conn, result.quarantined)
+    insert_rows(conn, spec, result.rows)
+    return result
 
 
 def load_chemical_aliases(conn: psycopg.Connection) -> int:
@@ -261,66 +315,139 @@ def log_issue(conn, table: str, row_ref: str, issue_type: str, detail: str, acti
         )
 
 
-def run_quality_checks(conn: psycopg.Connection, counts: dict[str, int]) -> list[str]:
+def run_quality_checks(
+    conn: psycopg.Connection,
+    read_counts: dict[str, int],
+    kept_counts: dict[str, int],
+) -> list[str]:
     findings: list[str] = []
 
-    # Row counts vs the pack documentation.
+    # Row counts vs the pack documentation, measured before cleaning.
     for table, expected in EXPECTED_COUNTS.items():
-        actual = counts.get(table, 0)
+        actual = read_counts.get(table, 0)
         if actual != expected:
-            detail = f"expected {expected}, loaded {actual}"
+            detail = f"expected {expected}, read {actual}"
             log_issue(conn, table, "-", "row_count", detail)
             findings.append(f"row_count {table}: {detail}")
 
+    # Before/after counts make the cleaner's effect visible in DATA_QUALITY.md.
+    for table in sorted(read_counts):
+        kept = kept_counts.get(table, 0)
+        read = read_counts[table]
+        detail = f"read {read}; kept {kept}; quarantined {read - kept}"
+        log_issue(conn, table, "-", "load_counts", detail, "kept")
+        if kept != read:
+            findings.append(f"load_counts {table}: {detail}")
+
     # D-24: staff count 13 vs 14 in the pack docs.
-    if counts.get("app.staff") != 14:
-        log_issue(conn, "app.staff", "-", "staff_count", f"loaded {counts.get('app.staff')}, docs mention 13 or 14")
+    if read_counts.get("app.staff") != 14:
+        log_issue(
+            conn, "app.staff", "-", "staff_count",
+            f"loaded {read_counts.get('app.staff')}, docs mention 13 or 14",
+        )
 
-    # Future event dates.
-    for table, column in FUTURE_EVENT_DATES:
-        with conn.cursor() as cur:
-            cur.execute(
-                sql.SQL("SELECT count(*) FROM {} WHERE {} > %s").format(
-                    sql.SQL(table), sql.Identifier(column)),
-                (FIXED_TODAY,),
-            )
-            future = int(cur.fetchone()[0])
-        if future:
-            log_issue(conn, table, column, "future_date", f"{future} row(s) after {FIXED_TODAY}")
-            findings.append(f"future_date {table}.{column}: {future}")
+    findings.extend(_check_claims(conn))
+    findings.extend(_check_staff_alignment(conn))
+    return findings
 
-    # Orphan foreign keys (logged, not enforced).
-    for child, fk, parent, parent_key in ORPHANS:
-        with conn.cursor() as cur:
-            cur.execute(
-                sql.SQL(
-                    "SELECT count(*) FROM {child} c WHERE c.{fk} IS NOT NULL "
-                    "AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE p.{pk} = c.{fk})"
-                ).format(
-                    child=sql.SQL(child), fk=sql.Identifier(fk),
-                    parent=sql.SQL(parent), pk=sql.Identifier(parent_key),
+
+def _check_claims(conn: psycopg.Connection) -> list[str]:
+    findings: list[str] = []
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT claim_id, crop, season, sum_insured_rs, assessed_loss_pct, "
+            "approved_amount_rs, status, paid_on, rejection_reason "
+            "FROM farmer.insurance_claims ORDER BY claim_id"
+        )
+        rows = cur.fetchall()
+
+    previous_id = ""
+    for claim_id, crop, season, insured, loss_pct, approved, status, paid_on, reason in rows:
+        if claim_id < previous_id:
+            log_issue(conn, "farmer.insurance_claims", claim_id, "id_order", "claim ids are not ascending")
+            findings.append(f"id_order farmer.insurance_claims: {claim_id}")
+        previous_id = claim_id
+
+        if insured is not None and loss_pct is not None and approved is not None:
+            expected = float(insured) * float(loss_pct) / 100
+            if abs(expected - float(approved)) > 1:
+                log_issue(
+                    conn, "farmer.insurance_claims", claim_id, "claim_amount",
+                    f"approved {approved} != sum insured x assessed loss ({expected:.0f})",
                 )
-            )
-            orphans = int(cur.fetchone()[0])
-        if orphans:
-            log_issue(conn, child, fk, "orphan", f"{orphans} value(s) not in {parent}")
-            findings.append(f"orphan {child}.{fk}: {orphans}")
+                findings.append(f"claim_amount {claim_id}: {approved} vs {expected:.0f}")
+        if status == "paid" and not paid_on:
+            log_issue(conn, "farmer.insurance_claims", claim_id, "paid_without_date", "status paid but paid_on is empty")
+            findings.append(f"paid_without_date {claim_id}")
+        if status == "rejected" and not reason:
+            log_issue(conn, "farmer.insurance_claims", claim_id, "rejected_without_reason", "status rejected but rejection_reason is empty")
+            findings.append(f"rejected_without_reason {claim_id}")
 
-    # Duplicate primary keys per table.
-    for spec in SPECS:
-        if not spec.key:
-            continue
-        grouped = sql.SQL(", ").join(map(sql.Identifier, spec.key))
-        with conn.cursor() as cur:
-            cur.execute(
-                sql.SQL("SELECT count(*) FROM (SELECT {cols} FROM {table} GROUP BY {cols} HAVING count(*) > 1) d").format(
-                    cols=grouped, table=sql.SQL(spec.table))
+        # Wheat is a rabi crop; a kharif claim is worth a human look.
+        if str(crop or "").lower() == "wheat" and "kharif" in str(season or "").lower():
+            log_issue(
+                conn, "farmer.insurance_claims", claim_id, "crop_season",
+                f"wheat is not a kharif crop (season {season})",
             )
-            dup_groups = int(cur.fetchone()[0])
-        if dup_groups:
-            log_issue(conn, spec.table, ",".join(spec.key), "duplicate_key", f"{dup_groups} duplicate key group(s)")
-            findings.append(f"duplicate_key {spec.table}: {dup_groups}")
+            findings.append(f"crop_season {claim_id}")
+    return findings
 
+
+def _check_staff_alignment(conn: psycopg.Connection) -> list[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT staff_id, district FROM app.staff")
+        staff = {row[0]: str(row[1] or "").strip().lower() for row in cur.fetchall()}
+        cur.execute("SELECT farmer_id, field_officer_id, district FROM farmer.farmers")
+        farmers = cur.fetchall()
+
+    issues = staff_alignment_issues(staff, farmers)
+    store_issues(conn, issues)
+    return [f"officer_mismatch {issue.row_ref}" for issue in issues]
+
+
+def run_external_checks(conn: psycopg.Connection, data_dir: Path) -> list[str]:
+    """Flag stale feed rows and document version gaps (kept, handled at answer time)."""
+    findings: list[str] = []
+
+    prices_path = data_dir / "feeds" / "prices_latest.json"
+    if prices_path.is_file():
+        payload = json.loads(prices_path.read_text(encoding="utf-8"))
+        for record in payload.get("records") or []:
+            record_date = str(record.get("date") or "")
+            stale_by_age = False
+            try:
+                stale_by_age = (
+                    FIXED_TODAY - date.fromisoformat(record_date[:10])
+                ).days > PRICE_STALE_DAYS
+            except ValueError:
+                stale_by_age = True
+            if record.get("stale_test") or stale_by_age:
+                ref = f"{record.get('commodity')}/{record.get('mandi') or record.get('district')}"
+                log_issue(
+                    conn, "feed.prices_latest", ref, "stale_feed",
+                    f"dated {record_date}; stale_test={bool(record.get('stale_test'))}",
+                    "kept",
+                )
+                findings.append(f"stale_feed {ref}")
+
+    manifest_path = data_dir / "knowledge" / "manifest.csv"
+    if manifest_path.is_file():
+        with manifest_path.open("r", encoding="utf-8", newline="") as handle:
+            documents = list(csv.DictReader(handle))
+        for doc in documents:
+            if doc.get("superseded_by"):
+                log_issue(
+                    conn, "rag.documents", doc.get("doc_id") or "", "superseded_document",
+                    f"superseded by {doc['superseded_by']}", "kept",
+                )
+                findings.append(f"superseded_document {doc.get('doc_id')}")
+        crops = {str(doc.get("crop") or "").strip().lower() for doc in documents}
+        if "turmeric" not in crops:
+            log_issue(
+                conn, "rag.documents", "turmeric", "coverage_gap",
+                "no turmeric guide in the pack; questions must escalate", "flagged",
+            )
+            findings.append("coverage_gap turmeric")
     return findings
 
 
@@ -341,16 +468,20 @@ def main() -> None:
             cur.execute("TRUNCATE app.data_quality_issues RESTART IDENTITY")
             cur.execute("TRUNCATE app.quarantined_rows RESTART IDENTITY")
 
-        counts: dict[str, int] = {}
+        read_counts: dict[str, int] = {}
+        kept_counts: dict[str, int] = {}
         for spec in SPECS:
-            counts[spec.table] = load_table(conn, spec, data_dir)
+            result = load_table(conn, spec, data_dir, FIXED_TODAY)
+            read_counts[spec.table] = result.read_count
+            kept_counts[spec.table] = result.kept_count
 
         alias_count = load_chemical_aliases(conn)
-        findings = run_quality_checks(conn, counts)
+        findings = run_quality_checks(conn, read_counts, kept_counts)
+        findings.extend(run_external_checks(conn, data_dir))
 
         print("seed complete")
-        for table in sorted(counts):
-            print(f"  {table}: {counts[table]}")
+        for table in sorted(read_counts):
+            print(f"  {table}: {kept_counts[table]}/{read_counts[table]} kept")
         print(f"  ref.chemical_aliases: {alias_count}")
         print(f"  data quality findings: {len(findings)}")
         for line in findings:

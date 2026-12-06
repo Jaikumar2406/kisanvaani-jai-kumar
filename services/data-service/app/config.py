@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "change_me_jwt_secret"
     data_pack_dir: str = "/data"
-    price_stale_days: int = 3
+    price_stale_days: int = 2
     price_history_days: int = 30
 
     @property

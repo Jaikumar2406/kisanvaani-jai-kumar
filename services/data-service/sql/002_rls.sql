@@ -75,3 +75,47 @@ BEGIN
             )$f$, t || '_expert', t);
     END LOOP;
 END $$;
+
+-- SECURITY DEFINER breaks the farmers -> tickets -> farmers policy recursion.
+CREATE OR REPLACE FUNCTION app.farmer_in_district(p_farmer_id TEXT, p_district TEXT)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, farmer
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM farmer.farmers
+        WHERE farmer_id = p_farmer_id AND district = p_district
+    );
+$$;
+GRANT EXECUTE ON FUNCTION app.farmer_in_district(TEXT, TEXT) TO kv_app;
+
+-- Tickets: a farmer sees own; an officer sees farmers in their district; an
+-- expert sees only their domains; admin may see all tickets (not farmer rows).
+ALTER TABLE app.tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.tickets FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS tickets_farmer ON app.tickets;
+CREATE POLICY tickets_farmer ON app.tickets FOR SELECT USING (
+    current_setting('app.role', true) = 'farmer'
+    AND farmer_id = current_setting('app.user_id', true)
+);
+
+DROP POLICY IF EXISTS tickets_officer ON app.tickets;
+CREATE POLICY tickets_officer ON app.tickets FOR SELECT USING (
+    current_setting('app.role', true) = 'field_officer'
+    AND app.farmer_in_district(farmer_id, current_setting('app.district', true))
+);
+
+DROP POLICY IF EXISTS tickets_expert ON app.tickets;
+CREATE POLICY tickets_expert ON app.tickets FOR SELECT USING (
+    current_setting('app.role', true) = 'expert'
+    AND status IN ('open', 'answered')
+    AND domain = ANY (string_to_array(current_setting('app.domains', true), ','))
+);
+
+DROP POLICY IF EXISTS tickets_admin ON app.tickets;
+CREATE POLICY tickets_admin ON app.tickets FOR SELECT USING (
+    current_setting('app.role', true) = 'admin'
+);

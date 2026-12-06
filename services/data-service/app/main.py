@@ -18,9 +18,25 @@ from common.models import Identity, ToolResult
 from .config import get_settings
 from .db import connect, with_identity
 from .deps import get_identity
+from .feeds import FeedConnector
 from .tools.registry import TOOL_NAMES, run_tool
 
 app = FastAPI(title="KisanVaani Data Service", version="0.2.0")
+
+_connector: FeedConnector | None = None
+
+
+def _feed_connector() -> FeedConnector:
+    global _connector
+    if _connector is None:
+        settings = get_settings()
+        _connector = FeedConnector(
+            settings.feeds_dir,
+            fixed_now=settings.fixed_now,
+            redis_url=settings.redis_url,
+            price_stale_days=settings.price_stale_days,
+        )
+    return _connector
 
 
 class ToolRequest(BaseModel):
@@ -46,6 +62,30 @@ async def health() -> JSONResponse:
 @app.get("/tools")
 async def list_tools() -> dict:
     return {"tools": TOOL_NAMES}
+
+
+# Reference feeds (P07). The gateway forwards the caller's JWT, so a logged-in
+# role always has a token even though the data itself is public.
+@app.get("/feeds/weather/{district}")
+@app.get("/weather/{district}")
+def feed_weather(district: str, identity: Identity = Depends(get_identity)) -> dict:
+    payload = _feed_connector().weather(district)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return payload
+
+
+@app.get("/feeds/prices/latest")
+@app.get("/prices/latest")
+def feed_prices_latest(
+    commodity: str | None = None,
+    district: str | None = None,
+    identity: Identity = Depends(get_identity),
+) -> dict:
+    payload = _feed_connector().prices_latest(commodity=commodity, district=district)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return payload
 
 
 @app.post("/tools/{tool}", response_model=ToolResult)

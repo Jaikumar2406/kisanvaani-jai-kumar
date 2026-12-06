@@ -11,9 +11,9 @@ Status key: todo | built (waiting for your check) | approved
 | P02 | Database schema and reference tables | built (M1a, waiting for your check) | |
 | P03 | Market and operations tables | built (M1a, waiting for your check) | |
 | P04 | Farmer, staff and private tables | built (M1a, waiting for your check) | |
-| P05 | Data cleaner and quality report | todo (basic checks live in the seed) | |
+| P05 | Data cleaner and quality report | built (M1b, waiting for your check) | |
 | P06 | Row-level security | built (M1a, waiting for your check) | |
-| P07 | Feed connectors with cache | todo | |
+| P07 | Feed connectors with cache | built (M1b, waiting for your check) | |
 | P08 | Market tools | built (M2a, waiting for your check) | |
 | P09 | Supply and order tools | built (M2a orders; M2b depots, stock, cold storage, bookings) | |
 | P10 | Finance tools | built (M2b, waiting for your check) | |
@@ -22,7 +22,7 @@ Status key: todo | built (waiting for your check) | approved
 | P13 | First text screen | built (M3, waiting for your check) | |
 | P14 | Login and JWT | built (M3, waiting for your check) | |
 | P15 | Gateway protects every route | built (M3, auth + `/ask`; health/clock stay public) | |
-| P16 | Privacy tests (CI-blocking) | todo (RLS tests exist; CI wiring pending) | |
+| P16 | Privacy tests (CI-blocking) | built (M1b, waiting for your check; CI wiring in P46) | |
 | P17 | Read the documents | built (M5, waiting for your check) | |
 | P18 | OCR the scanned circular | built (M5, waiting for your check) | |
 | P19 | Chunk the documents | built (M5, waiting for your check) | |
@@ -138,3 +138,13 @@ Covers reading the 12 pack documents (P17), OCR of the scanned 2025 circular (P1
 - **Verified live:** `ingest` stored 13 chunks with Gemini; health reports `chunks=13`. "What pests attack soybean and what is the recommended dose?" → Hindi soybean guide with page 1 citation. Hindi "सोयाबीन में कीट नियंत्रण के लिए क्या मात्रा है?" → same document answered in Hindi. "How much drip subsidy…2026?" → 2026 circular (55%, Rs 60,000 cap), not 2025. Admin S900 asking what April 2025 said → 2025 OCR text first (45%, Rs 55,000) labelled `(superseded)`, plus 2026. "My turmeric leaves have strange spots…" → `no_knowledge` (no turmeric guide), not a guessed dose. Hindi price regression still answers ₹4850 with `prices_latest.json`.
 - **Tests:** `test_rag_parsers.py` (12 documents, 11 readable + 1 OCR, freshness, Devanagari), `test_rag_chunker.py` (sections, pages, deterministic IDs, token budget), `test_rag_search.py` (current-only filter, admin history, low score), `test_orchestrator_knowledge.py` (intent routing, citation, admin year ordering, wrong-crop rejection, no-knowledge caveat). Full suite: 89 passed, 2 skipped.
 - **Open:** Q026-style personalised maths (`55% × Rs 60,000 × 3 = Rs 99,000`) is not composed yet; retrieval returns the right rates but the scheme agent follows in M7. No-source escalation text also waits for M9 safety/escalation.
+
+### M1b / P05, P07, P16 - cleaner, cached feeds and privacy tests (2026-12-06)
+Covers the remaining data-foundation and security phases before M6. All three are built and waiting for approval; no M1b commit yet.
+- **P05 cleaner:** `services/data-service/app/seed/cleaner.py` applies one named rule per check: duplicate keys/rows, invalid or impossible event dates (after 2026-12-01), non-numeric/negative numeric fields, `min_price > max_price`, unit aliases/mismatches, orphan foreign keys, spacing normalisation, and officer/district alignment. Rejected rows go to `app.quarantined_rows`; every finding goes to `app.data_quality_issues` with a `kept/fixed/flagged/quarantined` action. `load.py` now reads every table through the cleaner and records before/after counts.
+- **P05 result:** 983 rows read, 979 kept, **4 orders quarantined** (`O00012`, `O00046`, `O00061`, `O00065`; delivered on 2-4 Dec 2026). Other findings: wheat claim `CL0006` marked kharif, Erode groundnut feed dated 2026-11-24, superseded `KB-SCH-DRIP-2025`, no turmeric guide, and staff count 13 vs the pack's 13/14 note. `scripts/make_quality_report.py` reads the DB (host or `docker compose exec` fallback) and generated `DATA_QUALITY.md`.
+- **P07 feeds:** `services/data-service/app/feeds.py` has one `FeedConnector` for weather and prices, Redis TTL cache (weather 60 min from the document, prices 5 min), `cached`, `age_minutes`, and `stale` flags. Prices are stale after 2 days; `stale_test=true` also forces stale. Routes `/feeds/weather/{district}` + `/weather/{district}` and `/feeds/prices/latest` + `/prices/latest` require the caller's JWT.
+- **P07 verified:** Nashik weather returns 80% rain on 2026-12-02 and `age_minutes=30`; second call says `cached=true`. Erode groundnut returns 2026-11-24 with `stale=true` and `stale_count=1`; second call is cached.
+- **P16 privacy:** added `tests/privacy/test_privacy_matrix.py` (farmer A/B isolation across all private tables, officer district isolation, admin cannot read farmer tables, expert before/after an open ticket, expert ticket-domain scope) and `test_log_masking.py`. Added ticket RLS policies plus a `SECURITY DEFINER` `app.farmer_in_district()` helper to break the farmers -> tickets -> farmers policy recursion. Expert tickets are limited to `open/answered`; resolved tickets disappear.
+- **P16 verified:** `pytest tests/privacy` -> 18 passed with Postgres reachable; dropping `loans_own` made the loans test fail, then `seed` restored it. Full suite with the temporary Postgres tunnel: **120 passed, 7 warnings**.
+- **Open:** CI wiring is P46 (the tests are CI-blocking ready, not yet in a workflow). The phase docs still use the old `services/data/...` paths. The host has no published Postgres port; privacy tests skip unless `POSTGRES_HOST`/`POSTGRES_PORT` point to a tunnel or the DB is run inside the compose network.

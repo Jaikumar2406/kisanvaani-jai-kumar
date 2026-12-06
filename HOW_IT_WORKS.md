@@ -28,7 +28,7 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 |---|---|
 | gateway | Front door: login, checks your pass, only lets you see what your role allows |
 | data | Holds the tables, cleans bad data, reads weather and price feeds, offers fact-lookup tools |
-| rag | Reads documents, cuts them into pieces, stores them in Pinecone, finds the right piece for a question |
+| rag | Reads documents, cuts them into pieces, stores them in Qdrant, finds the right piece for a question |
 | agents | Specialists: weather, market, supply and orders, finance, schemes, crop health, inputs and spraying |
 | orchestrator | Traffic controller: picks specialists, merges their facts, writes the answer |
 | safety | The last gate before the farmer sees anything; also creates expert tickets |
@@ -82,7 +82,13 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Check:** ask "What pests attack soybean and what is the recommended dose?" and see the Hindi soybean guide cited with page 1; ask "How much drip subsidy…2026?" and see 55%, Rs 60,000 (not 45%, Rs 55,000); sign in as `S900` / `123456` and ask what the April 2025 circular said to see the OCR text labelled superseded; ask "My turmeric leaves have strange spots, what should I spray?" and see that no source exists.
 - **Open:** the personalised sum for "my 3 acres" and the hand-over-to-an-expert path arrive with later phases.
 
-(Sections for P05, M1b and later appear here as each phase is approved.)
+### M1b / P05, P07, P16 Clean data, cached feeds and proven privacy (built, waiting for your check)
+- **What:** bad rows are stopped at the door and written down, weather and price feeds are cached and labelled stale when old, and automated tests prove the privacy rules instead of trusting them.
+- **Cleaning:** the seed reads every CSV row through a cleaner first. Duplicate rows, dates after 1 Dec 2026, non-numeric or negative amounts, impossible price ranges, unknown units, missing parent records and officer/district mismatches are each checked by name. A bad row goes to `app.quarantined_rows`, not the real table; a finding goes to `app.data_quality_issues` with what was done (`kept`, `fixed`, `flagged` or `quarantined`). The seed loaded 983 rows, kept 979 and quarantined four orders whose delivery date was after the fixed clock.
+- **Quality report:** `python scripts/make_quality_report.py` turns those two database tables into `DATA_QUALITY.md`, with before/after counts per table and the handling for each problem. It reads the DB from the host, or falls back to `docker compose exec postgres psql` when the port is not published.
+- **Feeds:** `FeedConnector` reads `feeds/weather/<district>.json` and `feeds/prices_latest.json`, caches them in Redis (weather 60 minutes, prices 5 minutes) and reports `cached`, `age_minutes` and `stale`. A price older than 2 days, or one marked `stale_test`, is flagged; Erode groundnut (24 Nov) is the demo case. The routes are `/feeds/weather/{district}` and `/feeds/prices/latest` (short `/weather/{district}` and `/prices/latest` aliases also exist) and still require the caller's signed pass.
+- **Privacy tests:** `tests/privacy/test_privacy_matrix.py` checks farmer A cannot see farmer B's loans, orders, ledger, claims, subsidies or bookings; an officer in one district sees none of another; an admin sees no farmer table; an expert sees nothing until a matching ticket is open, then only that farmer, and loses access when the ticket is resolved. `test_log_masking.py` checks names and phones are masked. Ticket policies use a small `SECURITY DEFINER` helper so the farmer/ticket policies cannot call each other in a loop.
+- **Check:** run the seed, then `python scripts/make_quality_report.py` and open `DATA_QUALITY.md`; ask Nashik weather and see 80% rain on 2 Dec; ask Erode groundnut and see `stale=true`; call either feed twice and see `cached=true`; run `pytest tests/privacy` with a reachable Postgres and see all green. Dropping one RLS policy on purpose makes the matching test fail.
 
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
