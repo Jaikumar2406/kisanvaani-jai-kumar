@@ -47,6 +47,7 @@ services:
       DEMO_OTP: ${DEMO_OTP:-123456}
       ORCHESTRATOR_URL: http://orchestrator:8081
       DATA_SERVICE_URL: http://data-service:8082
+      SPEECH_SERVICE_URL: http://speech:8085
     ports:
       - "8080:8080"
     depends_on:
@@ -55,6 +56,8 @@ services:
       redis:
         condition: service_healthy
       orchestrator:
+        condition: service_healthy
+      speech:
         condition: service_healthy
     healthcheck:
       test:
@@ -143,6 +146,28 @@ services:
         - "python"
         - "-c"
         - "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8081/health').status==200 else sys.exit(1)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Deepgram STT and Sarvam TTS (internal only). Audio is never stored.
+  speech:
+    build:
+      context: ./services/speech
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-change_me_jwt_secret}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      DEEPGRAM_MODEL: ${DEEPGRAM_MODEL:-nova-3}
+      SARVAM_TTS_MODEL: ${SARVAM_TTS_MODEL:-bulbul:v3}
+      SARVAM_SPEAKER: ${SARVAM_SPEAKER:-priya}
+      STT_MIN_CONFIDENCE: ${STT_MIN_CONFIDENCE:-0.55}
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8085/health').status==200 else sys.exit(1)"
       interval: 10s
       timeout: 5s
       retries: 10

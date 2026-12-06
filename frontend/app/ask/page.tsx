@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useRecorder } from "../useRecorder";
+
 type Me = {
   user_id: string;
   role: string;
@@ -20,7 +22,9 @@ type Source = {
 type AskResponse = {
   outcome: string;
   language: string;
+  transcript?: string | null;
   answer_text: string;
+  audio_url?: string | null;
   sources: Source[];
   caveats: string[];
   confidence: number;
@@ -40,6 +44,8 @@ export default function AskPage() {
   const [answer, setAnswer] = useState<AskResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  const recorder = useRecorder(sendVoice);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -85,6 +91,32 @@ export default function AskPage() {
     }
   }
 
+  async function sendVoice(blob: Blob) {
+    setThinking(true);
+    setError(null);
+    setAnswer(null);
+    const form = new FormData();
+    form.append("audio", blob, "question.webm");
+    try {
+      const response = await fetch("/api/ask/voice", { method: "POST", body: form });
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.detail || "Voice request failed.");
+        return;
+      }
+      setAnswer(data as AskResponse);
+      if (data.transcript) setText(data.transcript as string);
+    } catch {
+      setError("Cannot reach the server.");
+    } finally {
+      setThinking(false);
+    }
+  }
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/login");
@@ -114,6 +146,24 @@ export default function AskPage() {
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
+          <div className="voice-row">
+            <button
+              type="button"
+              className={recorder.recording ? "danger" : "secondary"}
+              onClick={recorder.recording ? recorder.stop : recorder.start}
+              disabled={busy || thinking}
+            >
+              {recorder.recording ? "Stop and send" : thinking ? "Thinking…" : "Speak"}
+            </button>
+            <span className="muted" style={{ margin: 0 }}>
+              {recorder.recording
+                ? "Recording…"
+                : thinking
+                  ? "Hearing and thinking…"
+                  : "Or ask by voice in Hindi or Hinglish."}
+            </span>
+          </div>
+          {recorder.error ? <p className="error">{recorder.error}</p> : null}
           <div className="samples">
             {SAMPLES.map((sample) => (
               <button key={sample} type="button" onClick={() => setText(sample)}>
@@ -131,7 +181,18 @@ export default function AskPage() {
         {answer ? (
           <div className="answer">
             <strong>{answer.outcome === "answered" ? "Answer" : answer.outcome}</strong>
+            {answer.transcript ? (
+              <p className="muted" style={{ marginTop: 6 }}>
+                You said: {answer.transcript}
+              </p>
+            ) : null}
             <div style={{ marginTop: 6 }}>{answer.answer_text}</div>
+            {answer.audio_url ? (
+              <audio controls autoPlay src={answer.audio_url} style={{ marginTop: 10, width: "100%" }} />
+            ) : null}
+            <p className="muted" style={{ marginTop: 10 }}>
+              Confidence {Math.round(answer.confidence * 100)}%
+            </p>
             {answer.caveats.length > 0 ? (
               <p className="muted" style={{ marginTop: 10 }}>
                 {answer.caveats.join(" ")}

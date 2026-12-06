@@ -82,6 +82,26 @@ button.secondary {
   color: #2f5d32;
 }
 
+button.danger {
+  background: #b3261e;
+  color: #ffffff;
+}
+
+.voice-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.voice-row button {
+  margin: 0;
+}
+
+.voice-row .muted {
+  margin: 0;
+}
+
 .row {
   display: flex;
   gap: 10px;

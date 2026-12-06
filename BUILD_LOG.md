@@ -40,9 +40,9 @@ Status key: todo | built (waiting for your check) | approved
 | P31 | Safety: grounding, citations, versions | todo | |
 | P32 | Safety: advice, injection, off-topic, privacy | todo | |
 | P33 | Escalation and tickets | todo | |
-| P34 | Deepgram speech to text | todo | |
-| P35 | Sarvam text to speech | todo | |
-| P36 | Voice screen and Hindi end to end | todo | |
+| P34 | Deepgram speech to text | built (M4, waiting for your check) | |
+| P35 | Sarvam text to speech | built (M4, waiting for your check) | |
+| P36 | Voice screen and Hindi end to end | built (M4, waiting for your check) | |
 | P37 | Marathi, Telugu, Tamil and Hinglish | todo | |
 | P38 | UI languages | todo | |
 | P39 | Photo quality check | todo | |
@@ -113,3 +113,14 @@ Covers the rest of supply (P09), finance (P10), and weather/chemicals/dose/MSP/s
 - **Safety:** banned/restricted chemicals and synthetic MSP values are flagged in caveats; doses come only from `ref.dose_limits` and a missing target returns `not_listed` with the available targets.
 - **Verified live (data-service 8082):** Indore weather 2026-12-02 rain 0%, dry window; soybean MSP 5400 with synthetic caveat; `lal dawa` resolves to banned Endovane; kwinathrin/soybean/girdle beetle gives 300 ml, PHI 30 days; Indore depot D01 and urea stock 340 bags; DAP out of stock; Nashik onion cold storage with one full facility caveat; 3 schemes; F0001 loan overdue 20300 due 2026-11-25; ledger 4 rows, balance 64270; F0014 booking B0001; F0003 paid claim CL0003; F0023 drip application documents_pending; officer `get_my_loans` -> 403.
 - **Tests:** `test_tool_reference.py`, `test_tool_weather.py`, `test_tool_supply.py`, `test_tool_finance.py` and a registry import/arg smoke test. Full suite: 59 passed, 2 skipped.
+
+### M4 / P34-P36 - Hindi voice end to end (2026-12-06)
+Covers Deepgram STT (P34), Sarvam TTS (P35), and the mic + spoken answer screen (P36). This is the Saturday checkpoint slice: a spoken Hindi market/order question returns a spoken Hindi answer with sources.
+- **Speech service:** `services/speech` (internal port 8085, `uvicorn app.main:app`). `POST /stt` accepts multipart `audio` and optional `language` (`hi`, `mr`, `te`, `ta`, `en`, `multi`), uses Deepgram Nova-3 with smart formatting, and reports `{status, text, language, confidence, code_mixed}`. Low confidence (`< 0.55`) or an empty transcript returns `needs_confirmation` instead of guessing. `POST /tts` takes `{text, language}` and returns `audio/mpeg`; provider failure returns 204 so the caller can still print the answer. Both routes require the gateway JWT and the speech service never stores audio.
+- **Sarvam contract:** `bulbul:v3` only; `bulbul:v2` is deprecated by Sarvam. The v3 speaker default is `priya` because `anushka` is not a v3 speaker; if a configured speaker is rejected the service retries once with `priya`.
+- **Gateway voice path:** `POST /ask/voice` sends the clip to `/stt`, then calls the orchestrator `/run` with `input {mode: "voice", text: transcript, language_hint}`. The answer JSON keeps the text contract and adds `transcript` and `audio_url`. The spoken answer is stored in Redis for 10 minutes as `audio:{id}` plus `audio_owner:{id}`. `GET /audio/{audio_id}` requires a JWT and only serves the caller's clip (admin allowed). TTS failure simply leaves `audio_url` null.
+- **Frontend:** the ask page has a mic button (MediaRecorder, `audio/webm;codecs=opus` when available), a recording/thinking state, the transcript, a native audio player that autoplays the reply, and the confidence. Microphone denial leaves the text box usable.
+- **Compose:** `speech` service added with Deepgram/Sarvam keys and JWT secret; gateway waits for it and gets `SPEECH_SERVICE_URL=http://speech:8085`.
+- **Verified live:** Sarvam synthesized the Hindi question "सोयाबीन का भाव इंदौर मंडी में क्या है?"; Deepgram transcribed it exactly; the orchestrator answered ₹4850 (min 4310, max 5420) as of 2026-12-01 with source `prices_latest.json`; Sarvam returned 447,864 bytes of MP3, served through both gateway `/audio/{id}` and frontend `/api/audio/{id}`; the same URL without the cookie returned 401. A short/missing-key path returns `needs_confirmation` or 503, covered by tests.
+- **Tests:** `tests/unit/test_speech_contract.py` (Hindi parse, low confidence, multi code-mixed, missing key, TTS base64 + speaker fallback, failure paths, endpoint contracts) and `tests/unit/test_gateway_voice.py` (auth, STT→orchestrator→TTS flow, low-confidence repeat, owner-only audio). Full suite: 69 passed, 2 skipped.
+- **Open:** no browser-driven mic test in CI (MediaRecorder needs a real device); Marathi/Telugu/Tamil/Hinglish UI strings remain P37/P38.

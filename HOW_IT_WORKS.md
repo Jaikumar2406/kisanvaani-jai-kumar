@@ -68,6 +68,13 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Why:** agents must never invent a dose, a price or a balance. Flagged facts (banned chemical, synthetic MSP, out-of-stock depot, full cold store, stale weather) travel as caveats so the answer can warn the farmer.
 - **Check:** ask for Indore weather and get 0% rain on 2026-12-02; ask for soybean MSP and get 5400 with a synthetic-value warning; ask for kwinathrin on soybean girdle beetle and get 300 ml with a 30-day pre-harvest interval; ask for DAP at Indore and hear it is out of stock; sign in as `F0001` and see the overdue loan and ledger balance.
 
+### M4 / P34–P36 Speaking and listening (built, waiting for your check)
+- **What:** a farmer can hold the mic button, ask a question in Hindi, and hear the answer read back, with the transcript and the source shown on screen.
+- **How:** the browser records a clip and sends it to the gateway. The gateway forwards it to the speech service, Deepgram turns it into text, and that text goes through the same orchestrator and tools as a typed question. The written answer is then sent to Sarvam, turned into MP3, and kept in Redis for ten minutes so the page can play it. The page needs your signed cookie to fetch the audio, and the speech service does not keep any recordings.
+- **Failures:** if the speech is unclear, the page asks you to repeat instead of guessing. If Sarvam cannot make audio, the written answer still appears.
+- **Check:** log in as `F0001` / `123456`, press **Speak**, ask "सोयाबीन का भाव इंदौर मंडी में क्या है?", stop, and you should see the Hindi transcript, the ₹4850 answer with `prices_latest.json`, and hear the Hindi reply.
+
+
 (Sections for P05, M1b and later appear here as each phase is approved.)
 
 ## Glossary
