@@ -1,14 +1,17 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/libs/common
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY services/gateway/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app ./app
+# Shared helpers (structured logs).
+COPY libs/common/common ./libs/common/common
+COPY services/gateway/app ./app
 
 EXPOSE 8080
 

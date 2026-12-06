@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Icon, Logo } from "./icons";
 import { Lang, LanguagePicker } from "./i18n";
 
 export type Me = {
@@ -45,40 +46,40 @@ export function useSession(applyProfile: (language: string | null | undefined) =
   return me;
 }
 
-const NAV: Record<string, { href: string; key: string }[]> = {
+const SETTINGS = { href: "/settings", key: "nav.settings", icon: "settings" };
+
+const NAV: Record<string, { href: string; key: string; icon: string }[]> = {
   farmer: [
-    { href: "/dashboard", key: "nav.dashboard" },
-    { href: "/ask", key: "nav.ask" },
-    { href: "/records", key: "nav.records" },
+    { href: "/dashboard", key: "nav.dashboard", icon: "dashboard" },
+    { href: "/ask", key: "nav.ask", icon: "mic" },
+    { href: "/orders", key: "nav.orders", icon: "orders" },
+    { href: "/finance", key: "nav.finance", icon: "wallet" },
+    { href: "/schemes", key: "nav.schemes", icon: "leaf" },
+    { href: "/records", key: "nav.records", icon: "records" },
+    { href: "/tickets", key: "nav.tickets", icon: "ticket" },
+    SETTINGS,
   ],
   field_officer: [
-    { href: "/ask", key: "nav.ask" },
-    { href: "/officer", key: "nav.officer" },
+    { href: "/officer", key: "nav.officer", icon: "map" },
+    { href: "/ask", key: "nav.ask", icon: "mic" },
+    SETTINGS,
   ],
-  expert: [{ href: "/expert", key: "nav.expert" }],
-  admin: [{ href: "/admin", key: "nav.admin" }],
+  expert: [{ href: "/expert", key: "nav.expert", icon: "ticket" }, SETTINGS],
+  admin: [{ href: "/admin", key: "nav.admin", icon: "shield" }, SETTINGS],
 };
 
-function Brand() {
-  return (
-    <Link className="brand" href="/">
-      <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M16 2l12 7v14l-12 7-12-7V9z" fill="currentColor" />
-        <path d="M16 8c-4 4-5 9-1 16 1-5 4-9 8-11-3 0-5 1-7 3 0-3 0-5 0-8z" fill="#c6f35c" />
-      </svg>
-      KisanVaani
-    </Link>
-  );
-}
-
+// The app shell (sidebar on desktop, bottom tabs on phones) plus the page's title
+// row. Every screen renders it first, so the layout lives in one place.
 export function Header({
   title,
+  subtitle,
   me,
   lang,
   setLang,
   t,
 }: {
   title: string;
+  subtitle?: string;
   me: Me | null;
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -86,6 +87,7 @@ export function Header({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const items = me ? NAV[me.role] || [] : [];
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -94,38 +96,95 @@ export function Header({
 
   return (
     <header className="page-header">
-      <div className="appbar">
-        <Brand />
-        {me ? (
-          <nav className="nav">
-            {(NAV[me.role] || []).map((item) => (
-              <Link key={item.href} href={item.href} className={pathname === item.href ? "active" : undefined}>
-                {t(item.key)}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
-        <div className="appbar-tools">
+      <aside className="sidebar">
+        <Link className="sidebar-brand" href="/">
+          <Logo />
+          KisanVaani
+        </Link>
+        <nav className="side-nav">
+          {items.map((item) => (
+            <Link key={item.href} href={item.href} className={pathname === item.href ? "active" : undefined}>
+              <Icon name={item.icon} />
+              {t(item.key)}
+            </Link>
+          ))}
+        </nav>
+        <div className="side-help">
+          <Icon name="chat" size={22} />
+          <div>
+            <strong>{t("shell.help")}</strong>
+            <span>{t("shell.help_note")}</span>
+          </div>
+        </div>
+      </aside>
+
+      <nav className="tabbar">
+        {items.map((item) => (
+          <Link key={item.href} href={item.href} className={pathname === item.href ? "active" : undefined}>
+            <Icon name={item.icon} size={20} />
+            <span>{t(item.key)}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="topbar">
+        <div className="topbar-title">
+          <h1>{title}</h1>
+          <p className="muted">
+            {subtitle ||
+              (me ? (
+                <>
+                  <span className="role-badge">{t(`role.${me.role}`)}</span> {me.user_id}
+                  {me.district ? ` · ${me.district}` : ""}
+                </>
+              ) : (
+                t("common.loading")
+              ))}
+          </p>
+        </div>
+        <div className="topbar-tools">
           <LanguagePicker lang={lang} onChange={setLang} label={t("common.language")} />
-          <button type="button" className="ghost" onClick={logout}>
-            {t("common.log_out")}
+          {me ? (
+            <span className="avatar" title={`${me.user_id} · ${t(`role.${me.role}`)}`}>
+              {me.user_id.slice(0, 1)}
+            </span>
+          ) : null}
+          <button type="button" className="icon-button" onClick={logout} aria-label={t("common.log_out")}>
+            <Icon name="logout" />
           </button>
         </div>
       </div>
-      <div className="page-title">
-        <h1>{title}</h1>
-        <p className="muted">
-          {me ? (
-            <>
-              <span className="role-badge">{t(`role.${me.role}`)}</span> {me.user_id}
-              {me.district ? ` · ${me.district}` : ""}
-            </>
-          ) : (
-            t("common.loading")
-          )}
-        </p>
-      </div>
     </header>
+  );
+}
+
+// A summary tile: coloured icon, big value, label and note.
+export function Stat({
+  label,
+  value,
+  note,
+  icon,
+  tone = "green",
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  icon?: string;
+  tone?: string;
+}) {
+  return (
+    <div className={`stat tone-${tone}`}>
+      {icon ? (
+        <span className="stat-icon">
+          <Icon name={icon} size={22} />
+        </span>
+      ) : null}
+      <div className="stat-body">
+        <strong className="stat-value">{value}</strong>
+        <span className="stat-label">{label}</span>
+        {note ? <span className="stat-note">{note}</span> : null}
+      </div>
+    </div>
   );
 }
 

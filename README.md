@@ -53,6 +53,8 @@ Other commands: `make test` (unit tests), `make lint`, `make eval` (asks all 80 
 
 **Privacy** is enforced inside Postgres. Each request runs as the non-owner role `kv_app` with the caller's role, id, district and (for experts) domains set from the verified JWT; row-level security returns only the farmer's own rows, an officer's district (masked names and phones), or, for an expert, only the farmer on an open ticket in their domain. Proven by `tests/privacy` against a real database.
 
+**Logs and audit.** Every service writes one JSON line per event to stdout (`libs/common/common/logs.py`): the gateway one per request (method, path, status, time, role, user, outcome, rule), the orchestrator one per answer (intents, agents, outcome, rule, LLM calls, time), linked by one request ID. Only listed fields can be written, so questions, answers, names and phone numbers never reach the logs, and long digit runs are masked. Sign-ins and every time an expert or officer opens a farmer's records, replies or resolves go to `app.audit_log`; the database lets anyone write an entry only as themselves and only the admin read it (admin dashboard). See them with `docker compose logs gateway orchestrator data-service`.
+
 **Escalation.** A risky or uncertain answer becomes a ticket (`TKT-#####`) with the question, language, rule, facts and the assistant's draft. The expert replies in the farmer's language; the farmer sees and can play the reply under "My tickets".
 
 ## Models and why

@@ -12,6 +12,8 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 
+from common.logs import log_event
+
 from .tools.tickets import ticket_ref
 
 # kind -> (table, columns shown, order). Columns are fixed here, never from the request.
@@ -214,6 +216,33 @@ def record_safety_event(conn, stage: str, rule_id: str | None, verdict: str, out
     )
 
 
+SCHEME_COLUMNS = "scheme_id, name, domain, current_document, states"
+
+
+def schemes(conn) -> list[dict]:
+    """The cooperative's schemes (public reference data) with their current circular."""
+
+    rows = _rows(conn.execute(f"SELECT {SCHEME_COLUMNS} FROM ref.schemes ORDER BY scheme_id"), SCHEME_COLUMNS)
+    for row in rows:
+        row["current_document"] = (row.get("current_document") or "").rsplit("/", 1)[-1]
+    return rows
+
+
+AUDIT_COLUMNS = "ts, actor_id, role, action, resource"
+
+
+def audited(conn, identity, action: str, resource: str, result):
+    """Record who looked at or changed what, when the action succeeded (P43 audit log)."""
+
+    if result is not None:
+        conn.execute(
+            "INSERT INTO app.audit_log (actor_id, role, action, resource) VALUES (%s, %s, %s, %s)",
+            (identity.user_id, identity.role, action, resource),
+        )
+        log_event("audit", user=identity.user_id, role=identity.role, action=action, resource=resource)
+    return result
+
+
 def admin_overview(conn) -> dict:
     """Staff, document versions, safety events and ticket counts; no farmer rows.
 
@@ -233,6 +262,9 @@ def admin_overview(conn) -> dict:
         "GROUP BY 1, 2 ORDER BY 3 DESC, 1").fetchall()]
     tickets = [{"status": status, "domain": domain, "count": count} for status, domain, count in conn.execute(
         "SELECT status, domain, count(*) FROM app.tickets GROUP BY 1, 2 ORDER BY 1, 2").fetchall()]
+    audit = _rows(conn.execute(f"SELECT {AUDIT_COLUMNS} FROM app.audit_log ORDER BY ts DESC LIMIT 50"), AUDIT_COLUMNS)
+    audit_counts = [{"action": action, "count": count} for action, count in conn.execute(
+        "SELECT action, count(*) FROM app.audit_log GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()]
     issues = [{"issue": issue, "count": count} for issue, count in conn.execute(
         "SELECT issue_type, count(*) FROM app.data_quality_issues GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()]
     return {
@@ -241,4 +273,5 @@ def admin_overview(conn) -> dict:
         "safety_events": {"recent": events, "by_rule": by_rule},
         "tickets": tickets,
         "data_quality": issues,
+        "audit": {"recent": audit, "by_action": audit_counts},
     }

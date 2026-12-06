@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { Noto_Sans, Noto_Sans_Devanagari, Noto_Sans_Tamil, Noto_Sans_Telugu } from "next/font/google";
 import "./globals.css";
+import "./suite.css";
 
-// One Noto face per script (P38), self-hosted by Next at build time.
-const latin = Noto_Sans({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-latin", display: "swap" });
-const devanagari = Noto_Sans_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["400", "600"],
-  variable: "--font-devanagari",
-  display: "swap",
-});
-const telugu = Noto_Sans_Telugu({ subsets: ["telugu"], weight: ["400", "600"], variable: "--font-telugu", display: "swap" });
-const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], weight: ["400", "600"], variable: "--font-tamil", display: "swap" });
+// One Noto face per script (P38), loaded by the browser. They used to be
+// self-hosted through next/font, but its build-time download failed now and
+// then, which broke `docker compose build` on a fresh clone. Without internet the
+// system fonts (Nirmala UI, Segoe UI, Roboto) still carry every script.
+const FONTS =
+  "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600" +
+  "&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap";
 
 export const metadata: Metadata = {
   title: "KisanVaani",
@@ -24,7 +21,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${latin.variable} ${devanagari.variable} ${telugu.variable} ${tamil.variable}`}>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={FONTS} />
+      </head>
       <body>{children}</body>
     </html>
   );

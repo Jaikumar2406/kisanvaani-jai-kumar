@@ -79,3 +79,31 @@ def test_no_identity_cannot_record_safety_events(conn):
     with as_role(conn, ""):
         with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
             _views().record_safety_event(conn, "input", "S01", "BLOCK", "blocked", "en")
+
+
+class _Who:
+    def __init__(self, user_id, role):
+        self.user_id, self.role = user_id, role
+
+
+def test_audit_entries_are_written_as_yourself_and_read_only_by_the_admin(conn):
+    views = _views()
+    with as_role(conn, "expert", "S101", domains="crop_health,inputs"):
+        views.audited(conn, _Who("S101", "expert"), "expert.view_farmer_records", "TKT-00001 F0036", {"ok": True})
+        # Nobody can write an entry in someone else's name.
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            views.audited(conn, _Who("S103", "expert"), "expert.view_farmer_records", "TKT-00001 F0036", {"ok": True})
+        assert int(conn.execute("SELECT count(*) FROM app.audit_log").fetchone()[0]) == 0
+    with as_role(conn, "farmer", "F0036"):
+        assert int(conn.execute("SELECT count(*) FROM app.audit_log").fetchone()[0]) == 0
+    with as_role(conn, "admin", "S900"):
+        recent = views.admin_overview(conn)["audit"]["recent"]
+    assert (recent[0]["actor_id"], recent[0]["action"]) == ("S101", "expert.view_farmer_records")
+
+
+def test_a_failed_lookup_writes_no_audit_entry(conn):
+    with as_role(conn, "expert", "S101", domains="crop_health,inputs"):
+        assert _views().audited(conn, _Who("S101", "expert"), "expert.view_ticket", "TKT-99999", None) is None
+    with as_role(conn, "admin", "S900"):
+        written = conn.execute("SELECT count(*) FROM app.audit_log WHERE resource = 'TKT-99999'").fetchone()[0]
+    assert int(written) == 0

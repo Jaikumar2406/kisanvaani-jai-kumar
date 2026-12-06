@@ -98,3 +98,20 @@ def test_dashboard_shortcut_questions_reach_the_right_agent(lang):
     price_question = messages["dash.q.price"].format(crop=messages["crop.soybean"], mandi="Indore")
     price = classify(price_question, None, farmer)
     assert "market" in price.intents and price.slots.get("crop") == "soybean", (lang, price_question, price.intents)
+
+
+SCHEME_NAMES = {
+    "Drip and Sprinkler Subsidy (synthetic state scheme)": {"schemes"},
+    "Crop insurance (PMFBY-style, synthetic)": {"schemes", "finance"},
+    "Kisan Credit Card crop loan (synthetic terms)": {"schemes", "finance"},
+}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_scheme_eligibility_questions_reach_schemes_or_finance(lang):
+    from kv_orchestrator.intent import classify
+
+    question = _load(lang)["schemes.q"]
+    for name, agents in SCHEME_NAMES.items():
+        intents = set(classify(question.format(name=name), None, {"role": "farmer", "district": "Indore"}).intents)
+        assert intents & agents, (lang, name, intents)

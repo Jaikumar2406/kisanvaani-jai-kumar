@@ -114,3 +114,16 @@ def test_weather_uses_the_district_in_the_token_not_the_request(calls):
 def test_no_district_means_no_weather(calls):
     assert _client("S101").get("/me/weather").status_code == 404
     assert calls == []
+
+
+def test_sign_in_writes_an_audit_entry_and_a_log_line(calls, no_login_audit, capsys):
+    _client("S101")
+    assert no_login_audit == ["/audit/login"]
+    lines = [line for line in capsys.readouterr().out.splitlines() if '"event": "request"' in line]
+    assert any('"path": "/auth/login"' in line and '"user": "S101"' in line and '"role": "expert"' in line
+               for line in lines)
+
+
+def test_schemes_list_is_forwarded_for_any_signed_in_role(calls):
+    assert _client("F0036").get("/schemes").status_code == 200
+    assert calls[0][1].endswith("/reference/schemes")

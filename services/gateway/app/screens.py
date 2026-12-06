@@ -23,7 +23,7 @@ def _role(claims: dict, role: str) -> None:
 
 
 async def _forward(request: Request, method: str, path: str, **kwargs) -> JSONResponse:
-    headers = {"Authorization": f"Bearer {get_token(request)}"}
+    headers = {"Authorization": f"Bearer {get_token(request)}", "X-Request-Id": request.state.request_id}
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             upstream = await client.request(method, f"{get_settings().data_service_url}{path}", headers=headers, **kwargs)
@@ -120,6 +120,12 @@ async def my_weather(request: Request, claims: dict = Depends(get_claims)) -> JS
 @router.get("/me/prices")
 async def my_prices(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
     return await _forward(request, "GET", "/prices/latest")
+
+
+@router.get("/schemes")
+async def schemes(request: Request, claims: dict = Depends(get_claims)) -> JSONResponse:
+    # Public reference data: the scheme list and each scheme's current circular.
+    return await _forward(request, "GET", "/reference/schemes")
 
 
 # --- admin (P43): system tables only, no farmer records -----------------------

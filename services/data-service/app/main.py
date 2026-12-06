@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from common.logs import setup as setup_logs
 from common.models import Identity, ToolResult
 
 from .config import get_settings
@@ -24,6 +25,7 @@ from .tools import tickets
 from .tools.registry import TOOL_NAMES, TOOL_ROLES, run_tool
 
 app = FastAPI(title="KisanVaani Data Service", version="0.2.0")
+setup_logs("data-service")
 
 _connector: FeedConnector | None = None
 
@@ -210,25 +212,28 @@ def expert_tickets(status: str | None = None, identity: Identity = Depends(get_i
 @app.get("/expert/tickets/{ref}")
 def expert_ticket(ref: str, identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "expert")
-    return _found(_run_as(identity, lambda conn: views.expert_ticket(conn, ref)))
+    return _found(_run_as(identity, lambda conn: views.audited(
+        conn, identity, "expert.view_ticket", ref, views.expert_ticket(conn, ref))))
 
 
 @app.get("/expert/tickets/{ref}/records")
 def expert_ticket_records(ref: str, identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "expert")
-    return _found(_run_as(identity, lambda conn: views.ticket_farmer_records(conn, ref)))
+    return _found(_run_as(identity, lambda conn: _audit_records(conn, identity, ref)))
 
 
 @app.post("/expert/tickets/{ref}/reply")
 def expert_reply(ref: str, body: ReplyBody, identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "expert")
-    return _found(_run_as(identity, lambda conn: views.reply(conn, ref, identity.user_id, body.text, body.language)))
+    return _found(_run_as(identity, lambda conn: views.audited(
+        conn, identity, "expert.reply", ref, views.reply(conn, ref, identity.user_id, body.text, body.language))))
 
 
 @app.post("/expert/tickets/{ref}/resolve")
 def expert_resolve(ref: str, identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "expert")
-    return _found(_run_as(identity, lambda conn: views.resolve(conn, ref)))
+    return _found(_run_as(identity, lambda conn: views.audited(
+        conn, identity, "expert.resolve", ref, views.resolve(conn, ref))))
 
 
 @app.get("/officer/farmers")
@@ -240,7 +245,8 @@ def officer_farmers(identity: Identity = Depends(get_identity)) -> dict:
 @app.get("/officer/farmers/{farmer_id}")
 def officer_farmer(farmer_id: str, identity: Identity = Depends(get_identity)) -> dict:
     _require(identity, "field_officer")
-    return _found(_run_as(identity, lambda conn: views.officer_farmer(conn, farmer_id)))
+    return _found(_run_as(identity, lambda conn: views.audited(
+        conn, identity, "officer.view_farmer_records", farmer_id, views.officer_farmer(conn, farmer_id))))
 
 
 @app.get("/officer/tickets")
@@ -260,11 +266,29 @@ class SafetyEventBody(BaseModel):
     language: str | None = Field(default=None, pattern=r"^(en|hi|mr|te|ta|hi-en)$")
 
 
+def _audit_records(conn, identity: Identity, ref: str):
+    # The farmer's id is part of the entry: the audit says whose records were opened.
+    result = views.ticket_farmer_records(conn, ref)
+    farmer = ((result or {}).get("farmer") or {}).get("farmer_id", "")
+    return views.audited(conn, identity, "expert.view_farmer_records", f"{ref} {farmer}".strip(), result)
+
+
+@app.post("/audit/login", status_code=204, response_class=Response)
+def audit_login(identity: Identity = Depends(get_identity)) -> Response:
+    _run_as(identity, lambda conn: views.audited(conn, identity, "auth.login", identity.user_id, True))
+    return Response(status_code=204)
+
+
 @app.post("/events/safety", status_code=204, response_class=Response)
 def safety_event(body: SafetyEventBody, identity: Identity = Depends(get_identity)) -> Response:
     _run_as(identity, lambda conn: views.record_safety_event(
         conn, body.stage, body.rule_id, body.verdict, body.outcome, body.language))
     return Response(status_code=204)
+
+
+@app.get("/reference/schemes")
+def reference_schemes(identity: Identity = Depends(get_identity)) -> dict:
+    return {"schemes": _run_as(identity, views.schemes)}
 
 
 @app.get("/admin/overview")

@@ -24,6 +24,10 @@ def get_token(request: Request) -> str:
 def get_claims(request: Request) -> dict:
     token = get_token(request)
     try:
-        return decode_token(get_settings(), token)
+        claims = decode_token(get_settings(), token)
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="unauthenticated") from exc
+    # For the request log line: who called, never what they sent.
+    request.state.user = claims.get("sub")
+    request.state.role = claims.get("role")
+    return claims

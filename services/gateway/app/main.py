@@ -6,6 +6,7 @@ orchestrator. Rate limiting and richer RBAC guards arrive later.
 
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import datetime
 
@@ -14,10 +15,12 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from common.logs import log_event, setup as setup_logs
+
 from .auth import issue_token, lookup_identity
 from .config import get_settings
 from .deps import COOKIE_NAME, get_claims, get_token
-from .events import record_safety
+from .events import answer_fields, record_audit, record_safety
 from .health import check_postgres, check_redis
 from .photo import router as photo_router
 from .screens import router as screens_router
@@ -25,6 +28,7 @@ from .tickets import router as tickets_router
 from .voice import router as voice_router
 
 app = FastAPI(title="KisanVaani Gateway", version="0.2.0")
+setup_logs("gateway")
 app.include_router(voice_router)
 app.include_router(tickets_router)
 app.include_router(screens_router)
@@ -35,9 +39,27 @@ app.include_router(photo_router)
 async def request_id_middleware(request: Request, call_next):
     request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
     request.state.request_id = request_id
-    response = await call_next(request)
-    response.headers["X-Request-Id"] = request_id
-    return response
+    started = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["X-Request-Id"] = request_id
+        return response
+    finally:
+        # One line per request (health checks excluded); the body is never logged.
+        if request.url.path not in ("/health", "/clock"):
+            log_event(
+                "request",
+                request_id=request_id,
+                method=request.method,
+                path=request.url.path,
+                status=status,
+                duration_ms=round((time.perf_counter() - started) * 1000),
+                role=getattr(request.state, "role", None),
+                user=getattr(request.state, "user", None),
+                **getattr(request.state, "log_fields", {}),
+            )
 
 
 # --------------------------------------------------------------------------- #
@@ -72,13 +94,15 @@ class LoginRequest(BaseModel):
 
 
 @app.post("/auth/login")
-async def login(body: LoginRequest) -> JSONResponse:
+async def login(body: LoginRequest, request: Request) -> JSONResponse:
     settings = get_settings()
     if body.code != settings.demo_otp:
+        log_event("login_failed", user=body.id, reason="wrong_code")
         raise HTTPException(status_code=401, detail="unauthenticated")
 
     info = lookup_identity(settings, body.id)
     if info is None:
+        log_event("login_failed", user=body.id, reason="unknown_id")
         raise HTTPException(status_code=404, detail="not_found")
 
     identity = {"user_id": body.id, **info}
@@ -88,6 +112,9 @@ async def login(body: LoginRequest) -> JSONResponse:
         "language": info["language"],
         "display_name_masked": info["display_name_masked"],
     }
+    request.state.user = body.id
+    request.state.role = info["role"]
+    await record_audit("/audit/login", token, request.state.request_id)
     response = JSONResponse(payload)
     response.set_cookie(
         COOKIE_NAME,
@@ -161,4 +188,5 @@ async def ask(
         raise HTTPException(status_code=502, detail="upstream_error")
     answer = upstream.json()
     await record_safety(answer, token)
+    request.state.log_fields = answer_fields(answer)
     return JSONResponse(answer)

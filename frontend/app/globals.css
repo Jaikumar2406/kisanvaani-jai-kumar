@@ -32,7 +32,7 @@
 
 body {
   margin: 0;
-  font-family: var(--font-latin), var(--font-devanagari), var(--font-telugu), var(--font-tamil),
+  font-family: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Tamil",
     system-ui, -apple-system, "Segoe UI", "Nirmala UI", Roboto, sans-serif;
   background:
     radial-gradient(900px 420px at 0% -10%, rgba(198, 243, 92, 0.22), transparent 70%),

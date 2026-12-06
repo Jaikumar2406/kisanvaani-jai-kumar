@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { LANGUAGE_NAMES, LANGUAGES, Lang, useI18n } from "../i18n";
-import { FarmerCard, Header, Records, RecordsView, useSession } from "../shell";
+import { FarmerCard, Header, Records, RecordsView, Stat, useSession } from "../shell";
 
 // Expert dashboard (P41): tickets in the expert's domains only (RLS), the
 // question with what the assistant would have said, the ticket farmer's masked
@@ -119,24 +119,21 @@ export default function ExpertPage() {
       <div className="card wide">
         <Header title={t("expert.title")} me={me} lang={lang} setLang={setLang} t={t} />
         <div className="stats">
-          <div className="stat">
-            <span className="stat-label">{t("expert.stat.open")}</span>
-            <strong className="stat-value">{openTickets.length}</strong>
-          </div>
-          <div className="stat">
-            <span className="stat-label">{t("expert.stat.answered")}</span>
-            <strong className="stat-value">{all.filter((ticket) => ticket.status === "answered").length}</strong>
-          </div>
-          <div className="stat">
-            <span className="stat-label">{t("expert.stat.oldest")}</span>
-            <strong className="stat-value small">{oldest ? oldest.slice(0, 10) : "–"}</strong>
-          </div>
-          <div className="stat">
-            <span className="stat-label">{t("expert.stat.domains")}</span>
-            <span className="stat-note">
-              {byDomain.length ? byDomain.map(([domain, count]) => `${domain} ${count}`).join(" · ") : "–"}
-            </span>
-          </div>
+          <Stat icon="clock" tone="amber" label={t("expert.stat.open")} value={String(openTickets.length)} />
+          <Stat
+            icon="check"
+            tone="green"
+            label={t("expert.stat.answered")}
+            value={String(all.filter((ticket) => ticket.status === "answered").length)}
+          />
+          <Stat icon="pulse" tone="violet" label={t("expert.stat.oldest")} value={oldest ? oldest.slice(0, 10) : "–"} />
+          <Stat
+            icon="ticket"
+            tone="gold"
+            label={t("expert.stat.domains")}
+            value={String(byDomain.length)}
+            note={byDomain.length ? byDomain.map(([domain, count]) => `${domain} ${count}`).join(" · ") : "–"}
+          />
         </div>
         <div className="row">
           {["", "open", "answered"].map((value) => (

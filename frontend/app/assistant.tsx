@@ -7,6 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Icon } from "./icons";
 import { LANGUAGE_NAMES, Lang } from "./i18n";
 import { T } from "./shell";
 import { useRecorder } from "./useRecorder";
@@ -59,12 +60,14 @@ export function Assistant({
   samples,
   prefill,
   onTicket,
+  compact,
 }: {
   t: T;
   lang: Lang;
   samples: string[];
   prefill?: string;
   onTicket?: () => void;
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -156,64 +159,104 @@ export function Assistant({
     }
   }
 
+  const listening = recorder.recording;
+  const status = listening
+    ? t("ask.recording")
+    : thinking
+      ? t("ask.hearing")
+      : t("ask.voice_hint", { language: LANGUAGE_NAMES[lang] });
+
   return (
     <>
-      <form onSubmit={submit}>
-        <label htmlFor="question">{t("ask.your_question")}</label>
-        <textarea
-          id="question"
-          value={text}
-          placeholder={samples[0] || ""}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <div className="voice-row">
+      <div className={compact ? "assistant compact" : "assistant"}>
+        <div className="assistant-main">
+          <div className="assistant-head">
+            <strong>{t("ask.ai_title")}</strong>
+            <span className="online">{t("ask.online")}</span>
+          </div>
+          <p className="muted">{t("ask.ai_note")}</p>
+
+          <div className={listening ? "mic-stage listening" : "mic-stage"}>
+            <span className="wave" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, index) => (
+                <i key={index} />
+              ))}
+            </span>
+            <button
+              type="button"
+              className={listening ? "mic on" : "mic"}
+              onClick={listening ? recorder.stop : recorder.start}
+              disabled={busy || thinking}
+              aria-label={listening ? t("ask.stop_send") : t("ask.speak")}
+            >
+              <Icon name="mic" size={34} />
+            </button>
+            <span className="wave" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, index) => (
+                <i key={index} />
+              ))}
+            </span>
+          </div>
+          <p className="mic-status">{status}</p>
           <button
             type="button"
-            className={recorder.recording ? "danger" : "secondary"}
-            onClick={recorder.recording ? recorder.stop : recorder.start}
+            className={listening ? "danger talk" : "talk"}
+            onClick={listening ? recorder.stop : recorder.start}
             disabled={busy || thinking}
           >
-            {recorder.recording ? t("ask.stop_send") : thinking ? t("ask.thinking") : t("ask.speak")}
+            {listening ? t("ask.stop_send") : thinking ? t("ask.thinking") : t("ask.speak")}
           </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => photoInput.current?.click()}
-            disabled={busy || thinking || checkingPhoto}
-          >
-            {checkingPhoto ? t("ask.checking_photo") : t("ask.photo")}
-          </button>
-          <input
-            ref={photoInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) sendPhoto(file);
-            }}
-          />
-          <span className="muted" style={{ margin: 0 }}>
-            {recorder.recording
-              ? t("ask.recording")
-              : thinking
-                ? t("ask.hearing")
-                : t("ask.voice_hint", { language: LANGUAGE_NAMES[lang] })}
-          </span>
+          {recorder.error ? <p className="error">{t(`mic.${recorder.error}`)}</p> : null}
+
+          <form onSubmit={submit} className="ask-form">
+            <label htmlFor="question">{t("ask.your_question")}</label>
+            <div className="ask-row">
+              <textarea
+                id="question"
+                value={text}
+                placeholder={samples[0] || ""}
+                onChange={(event) => setText(event.target.value)}
+              />
+            </div>
+            <div className="voice-row">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => photoInput.current?.click()}
+                disabled={busy || thinking || checkingPhoto}
+              >
+                <Icon name="camera" /> {checkingPhoto ? t("ask.checking_photo") : t("ask.photo")}
+              </button>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) sendPhoto(file);
+                }}
+              />
+              <button type="submit" disabled={busy}>
+                <Icon name="send" /> {busy ? t("ask.asking") : t("ask.ask")}
+              </button>
+            </div>
+          </form>
         </div>
-        {recorder.error ? <p className="error">{t(`mic.${recorder.error}`)}</p> : null}
-        <div className="samples">
+
+        <aside className="quick">
+          <h3>{t("ask.quick")}</h3>
           {samples.map((sample) => (
             <button key={sample} type="button" onClick={() => setText(sample)}>
+              <span className="quick-icon">
+                <Icon name="chat" />
+              </span>
               {sample}
             </button>
           ))}
-        </div>
-        <button type="submit" disabled={busy}>
-          {busy ? t("ask.asking") : t("ask.ask")}
-        </button>
-      </form>
+        </aside>
+      </div>
 
       {error ? <p className="error">{error}</p> : null}
 
