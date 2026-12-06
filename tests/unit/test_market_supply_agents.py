@@ -31,7 +31,8 @@ def test_future_price_question_gets_trend_and_no_guarantee():
     tools = PackTools("F0002")
     response = ask("क्या अगले महीने सोयाबीन का भाव पक्का बढ़ेगा?", farmer("F0002", "Ujjain", "hi"), tools)
     assert "get_price_history" in tools.tools_called()
-    assert "guarantee" in response["answer_text"].lower()
+    # The no-guarantee note is in the reply language (Hindi here).
+    assert "गारंटी नहीं" in response["answer_text"]
     assert "guaranteed" not in response["answer_text"].lower()
 
 

@@ -15,7 +15,7 @@ def test_price_and_storage_question_gets_one_combined_answer():
     # market (latest + 30-day trend), supply (cold storage), finance (next due) in one answer
     for token in ("2170", "1660", "rising", "C01", "125", "2027-01-10"):
         assert token in text
-    assert "guarantee" in text.lower()
+    assert "खात्री देऊ शकत नाही" in text  # Marathi no-guarantee note
     # Nashik is a district, not a feed mandi, so the latest price also comes from the table.
     assert {"mandi_prices.csv", "cold_storage.csv", "loans.csv"} <= {
         source["file"] for source in response["sources"]

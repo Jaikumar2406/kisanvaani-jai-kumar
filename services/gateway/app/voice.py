@@ -40,11 +40,20 @@ def _load_audio(redis_url: str, audio_id: str) -> tuple[str | None, bytes | None
     return (owner.decode() if owner else None, audio)
 
 
+REPEAT = {
+    "en": "I could not hear that clearly. Please try again or type your question.",
+    "hi": "आवाज़ साफ़ नहीं आई। कृपया फिर से बोलें या नीचे लिखें।",
+    "mr": "आवाज स्पष्ट आला नाही. कृपया पुन्हा बोला किंवा खाली लिहा.",
+    "te": "మాట స్పష్టంగా వినిపించలేదు. దయచేసి మళ్లీ చెప్పండి లేదా కింద టైప్ చేయండి.",
+    "ta": "குரல் தெளிவாகக் கேட்கவில்லை. மீண்டும் பேசுங்கள் அல்லது கீழே தட்டச்சு செய்யுங்கள்.",
+}
+# Deepgram's multilingual mode writes Marathi as "hi"; Devanagari text is left
+# to the orchestrator, which tells Hindi and Marathi apart.
+SURE_LANGUAGES = {"mr", "te", "ta", "en"}
+
+
 def _needs_confirmation(language: str, confidence: float) -> dict:
-    if language == "hi":
-        message = "आवाज़ साफ़ नहीं आई। कृपया फिर से बोलें या नीचे लिखें।"
-    else:
-        message = "I could not hear that clearly. Please try again or type your question."
+    message = REPEAT.get(language, REPEAT["en"])
     return {
         "query_id": uuid.uuid4().hex,
         "outcome": "needs_confirmation",
@@ -84,13 +93,15 @@ async def ask_voice(
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="payload_too_large")
 
+    # The language picked on screen, else the farmer's profile language.
+    spoken = language or claims.get("language")
     try:
         stt_response = await _post_speech(
             "/stt",
             token,
             request.state.request_id,
             files={"audio": (audio.filename or "question.webm", data, audio.content_type or "audio/webm")},
-            data={"language": language} if language else None,
+            data={"language": spoken} if spoken else None,
         )
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="speech_unavailable") from exc
@@ -101,9 +112,9 @@ async def ask_voice(
         raise HTTPException(status_code=502, detail="stt_failed")
 
     stt = stt_response.json()
-    detected_language = stt.get("language") or "hi"
+    detected_language = stt.get("language") or spoken or "hi"
     if stt.get("status") != "ok" or not stt.get("text"):
-        return JSONResponse(_needs_confirmation(detected_language, float(stt.get("confidence") or 0.0)))
+        return JSONResponse(_needs_confirmation(spoken or detected_language, float(stt.get("confidence") or 0.0)))
 
     payload = {
         "identity": {
@@ -112,7 +123,11 @@ async def ask_voice(
             "district": claims.get("district"),
             "language": claims.get("language"),
         },
-        "input": {"mode": "voice", "text": stt["text"], "language_hint": detected_language},
+        "input": {
+            "mode": "voice",
+            "text": stt["text"],
+            "language_hint": detected_language if detected_language in SURE_LANGUAGES else None,
+        },
     }
     headers = {"Authorization": f"Bearer {token}", "X-Request-Id": request.state.request_id}
     try:
@@ -132,7 +147,7 @@ async def ask_voice(
     answer["transcript"] = stt["text"]
     answer["audio_url"] = None
 
-    answer_text = str(answer.get("answer_text") or "")
+    answer_text = str(answer.get("speech_text") or answer.get("answer_text") or "")
     if answer_text:
         try:
             tts_response = await _post_speech(

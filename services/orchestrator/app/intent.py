@@ -116,7 +116,8 @@ WEATHER_WORDS = [
 ]
 
 COMMODITIES = {
-    "soybean": ["soybean", "soya", "सोयाबीन", "सोया", "సోయాబీన్", "சோயாபீன்"],
+    # Word starts, so speech variants like "சோயாபின்" still match.
+    "soybean": ["soybean", "soya", "सोयाबीन", "सोया", "సోయా", "சோயா"],
     "wheat": ["wheat", "गेहूं", "गहू", "గోధుమ", "கோதுமை"],
     "gram": ["gram", "chana", "चना", "हरभरा", "శనగ", "கடலை"],
     "onion": ["onion", "कांदा", "कांद्य", "प्याज", "ఉల్లిపాయ", "வெங்காயம்"],

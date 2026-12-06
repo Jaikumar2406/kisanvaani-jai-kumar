@@ -89,3 +89,8 @@ def test_loan_status_is_finance_not_supply():
     parsed = classify("What is the loan status of farmer F0023?", None, {"role": "field_officer", "district": "Warangal"})
     assert parsed.intents == ["finance"]
     assert parsed.slots["farmer_id"] == "F0023"
+
+
+def test_speech_variants_of_crop_names():
+    # Deepgram once heard சோயாபீன் as சோயாபின்.
+    assert classify("சோயாபின் இலையில் துருநோய் வந்தால் என்ன செய்வது?", None, FARMER).slots["crop"] == "soybean"

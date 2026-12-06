@@ -9,14 +9,16 @@ from __future__ import annotations
 import httpx
 
 from .config import Settings
+from .lang import stt_request_language
 
 SUPPORTED_LANGUAGES = {"hi", "mr", "te", "ta", "en", "multi"}
 SCRIPT_LANGUAGES = (("hi", "\u0900", "\u097f"), ("te", "\u0c00", "\u0c7f"), ("ta", "\u0b80", "\u0bff"))
 
 
 def pick_language(language: str | None) -> str:
-    value = (language or "multi").strip().lower()
-    return value if value in SUPPORTED_LANGUAGES else "multi"
+    """The Deepgram language for a farmer's language; see lang.py for why."""
+
+    return stt_request_language(language)
 
 
 def _script_language(text: str) -> str | None:

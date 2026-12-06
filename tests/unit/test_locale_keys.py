@@ -1,0 +1,74 @@
+"""P38: no missing UI or answer text in any language."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from _pack_tools import load_orchestrator
+
+load_orchestrator()
+
+from kv_orchestrator.phrases import CROPS, LANGUAGES, PHRASES, TRENDS  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCALES = ROOT / "frontend" / "locales"
+PLACEHOLDER = re.compile(r"{(\w+)}")
+
+
+def _load(lang: str) -> dict:
+    return json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
+
+
+EN = _load("en")
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_every_ui_key_exists_and_is_filled(lang):
+    messages = _load(lang)
+    assert set(messages) == set(EN), f"{lang}: missing {set(EN) - set(messages)}, extra {set(messages) - set(EN)}"
+    for key, value in messages.items():
+        if isinstance(EN[key], list):
+            assert isinstance(value, list) and len(value) == len(EN[key]) and all(value), (lang, key)
+        else:
+            assert isinstance(value, str) and value.strip(), (lang, key)
+            assert set(PLACEHOLDER.findall(value)) == set(PLACEHOLDER.findall(EN[key])), (lang, key)
+
+
+def test_every_api_outcome_and_status_has_a_label():
+    for outcome in ("answered", "blocked", "refused", "declined", "escalated", "needs_confirmation", "retake_photo"):
+        assert f"outcome.{outcome}" in EN
+    for status in ("open", "answered", "resolved"):
+        assert f"tickets.status.{status}" in EN
+    for code in ("unsupported", "failed", "denied"):
+        assert f"mic.{code}" in EN
+
+
+def test_every_key_used_in_the_pages_exists():
+    used: set[str] = set()
+    for path in (ROOT / "frontend" / "app").rglob("*.tsx"):
+        used |= set(re.findall(r"""\bt\(\s*["']([\w.]+)["']""", path.read_text(encoding="utf-8")))
+        used |= set(re.findall(r"""\blist\(\s*["']([\w.]+)["']""", path.read_text(encoding="utf-8")))
+    assert used, "no t() calls found"
+    assert used <= set(EN), f"keys used but not defined: {used - set(EN)}"
+
+
+def test_non_english_ui_is_in_its_own_script():
+    scripts = {"hi": r"[ऀ-ॿ]", "mr": r"[ऀ-ॿ]", "te": r"[ఀ-౿]", "ta": r"[஀-௿]"}
+    for lang, script in scripts.items():
+        messages = _load(lang)
+        assert re.search(script, messages["ask.your_question"]), lang
+        assert re.search(script, messages["outcome.escalated"]), lang
+
+
+def test_every_answer_phrase_exists_in_every_language():
+    for key, by_language in PHRASES.items():
+        assert set(by_language) == set(LANGUAGES), key
+        placeholders = {frozenset(PLACEHOLDER.findall(text)) for text in by_language.values()}
+        assert len(placeholders) == 1, f"{key}: placeholders differ across languages"
+    for table in (CROPS, TRENDS):
+        for word, by_language in table.items():
+            assert set(by_language) == {"hi", "mr", "te", "ta"}, word

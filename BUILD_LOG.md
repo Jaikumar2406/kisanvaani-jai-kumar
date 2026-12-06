@@ -43,8 +43,8 @@ Status key: todo | built (waiting for your check) | approved
 | P34 | Deepgram speech to text | built (M4, waiting for your check) | |
 | P35 | Sarvam text to speech | built (M4, waiting for your check) | |
 | P36 | Voice screen and Hindi end to end | built (M4, waiting for your check) | |
-| P37 | Marathi, Telugu, Tamil and Hinglish | todo | |
-| P38 | UI languages | todo | |
+| P37 | Marathi, Telugu, Tamil and Hinglish | built (M8, waiting for your check) | |
+| P38 | UI languages | built (M8, waiting for your check) | |
 | P39 | Photo quality check | todo | |
 | P40 | Crop photo analysis with Gemini | todo | |
 | P41 | Expert dashboard | todo | |
@@ -182,3 +182,18 @@ Covers chemical names (P28), doses (P29), weather (P30), grounding/citations/ver
   - Missing citations for M11: input_ordering_policy.docx (Q010, Q048), farmers.csv (Q026: acres and category should come from the farmer profile; the derived subsidy still assumes the small/marginal rate, which is right for F0023 but not for "other" farmers - needs a profile tool), soybean_guide_hi.pdf (Q040), onion_storage_guide_mr.pdf (Q047).
   - Safety is phrase rules only; the Gemini second check (SAFETY_DESIGN section 3) is not wired. `app.safety_events` is not written yet. S14 name detection is a heuristic for Hindi and English possessives.
   - Running the live probe created tickets TKT-00033 to TKT-00040 for test farmers in the local database.
+
+### M8 / P37-P38 - Marathi, Telugu, Tamil, Hinglish and UI languages (2026-12-06)
+Covers the other spoken languages and Hinglish (P37) and the interface in five languages (P38).
+- **Which language we listen in (`services/speech/app/lang.py`):** measured on 5 Sarvam-spoken questions per language (character similarity to the written question): hi fixed 0.80 / multi 0.89 (fixed "hi" writes soybean and DAP in Latin); mr 0.995 / 0.99 (multi labels Marathi as Hindi); te 0.78 / 0.97 (fixed "te" cut sentences short); ta 0.98 / 0.98 (multi once drifted into Kannada script). So hi, en, te and unknown speech use Deepgram's multilingual mode (which also handles Hinglish), mr and ta use their own model. The gateway sends the language picked on screen, else the profile language, and passes the STT language on as the reply hint only when it is sure (mr, te, ta, en); Devanagari from multilingual mode is left to the orchestrator, which tells Hindi from Marathi.
+- **Which language we answer in (`language.py`):** script first; Devanagari with Marathi words (आहे, काय, माझ्या, उद्या, ...) or a Marathi profile without Hindi words is Marathi; romanised Hindi (Hinglish) is answered in Devanagari Hindi; plain English stays English.
+- **Answers in five languages (`phrases.py`):** every sentence the composer writes (prices, MSP, trend, orders, stock, cold storage, bookings, loans, ledger, claims, applications, subsidy estimate, weather, spray window, dose line, crop guide and knowledge headings, hand-over, fallbacks, and the caveats a farmer sees) exists in en, hi, mr, te, ta; crop names and trend words are localised (trend keeps the English token, e.g. "वाढता (rising)"); ids, status words and ISO dates stay verbatim (D-27). Hindi wording is unchanged from M7.
+- **Spoken version (`speech_text`):** document text is quoted «...» on screen; the voice reads the same answer without `[Source: ...]` tags and with the quote replaced by one "the details are on your screen" line in the farmer's language, because guide and circular text is in the document's language (often English). Audio for guide answers dropped from about 3.7 MB to 1.1 MB.
+- **UI (`frontend/locales/{en,hi,mr,te,ta}.json`, `frontend/app/i18n.tsx`):** 48 keys incl. every API outcome (answered, blocked, refused, declined, escalated, needs_confirmation, retake_photo), ticket statuses and microphone errors; sample questions per language; a language picker on both pages (native script names) that defaults to the profile language and is remembered per browser; voice questions are sent with the picked language; Noto Sans, Noto Sans Devanagari, Telugu and Tamil via `next/font`; the ask page has a "My tickets" panel (status and expert replies), which the M7 escalation message points to. The gateway's "please repeat" message and the orchestrator's fail-closed message now exist in all five languages.
+- **Verified live:** 21 spoken round trips through `/ask/voice` (Sarvam speaks the question, Deepgram transcribes, the orchestrator answers, Sarvam speaks the answer): hi 5/5, mr 5/5, te 5/5, ta 5/5, Hinglish 1/1 answered in the right language and script with audio returned. The 54-question probe is unchanged from M7 (behaviour 52/54, must_not_include 54/54, 0 ungrounded, 0 leaks). The frontend builds and serves /login and /ask with all five locales and four Noto faces.
+- **Tests:** `tests/unit/test_language_choice.py` (reply language, Deepgram language per farmer language, STT parsing, gateway hint rule, answers written in the question's language, spoken version), `tests/unit/test_locale_keys.py` (every UI key in every language with the same placeholders, every API outcome labelled, every key used by the pages defined, own script, every answer phrase in every language). Full suite: 293 passed (privacy tests need the Postgres tunnel).
+- **Open / handed on:**
+  - Telugu and Tamil answers, messages and UI strings are machine-drafted and must be checked by a native speaker (pack requirement); Marathi too would benefit from a check.
+  - The language measurements used Sarvam's voice, not farmers'; re-measure with the M11 recorded clips.
+  - Document excerpts (guides, circulars) stay in the document's language on screen; translating them would need a reviewed translation step.
+  - Item names and ledger descriptions are data and stay as written in the pack (mostly English).

@@ -61,6 +61,8 @@ def test_stt_parses_hindi_transcript():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Token test"
         assert b"soybean" in request.content
+        # M8: Hindi uses Deepgram's multilingual mode (better on Hinglish; see lang.py).
+        assert request.url.params["language"] == "multi"
         return httpx.Response(200, json=_stt_payload("सोयाबीन का भाव", 0.94))
 
     result = _run(handler, lambda client: stt.transcribe(b"soybean audio", "audio/webm", "hi", settings, client))
@@ -70,7 +72,7 @@ def test_stt_parses_hindi_transcript():
         "text": "सोयाबीन का भाव",
         "language": "hi",
         "confidence": 0.94,
-        "code_mixed": False,
+        "code_mixed": True,
     }
 
 

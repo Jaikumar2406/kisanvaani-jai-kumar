@@ -4,7 +4,9 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The browser picks the Noto face that has each script's letters. */
+  font-family: var(--font-latin), var(--font-devanagari), var(--font-telugu), var(--font-tamil),
+    system-ui, -apple-system, "Segoe UI", "Nirmala UI", Roboto, sans-serif;
   background: #f5f7f2;
   color: #1c2b1c;
 }
@@ -145,4 +147,55 @@ button.danger {
   font-size: 13px;
   background: #eef4e6;
   color: #2f5d32;
+}
+
+.language-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 400;
+}
+
+.language-picker select {
+  padding: 6px 8px;
+  border: 1px solid #c8d4bd;
+  border-radius: 8px;
+  font: inherit;
+  background: #fbfdf8;
+}
+
+.answer.outcome-blocked,
+.answer.outcome-refused {
+  background: #fbefee;
+  border-color: #efc9c5;
+}
+
+.answer.outcome-escalated,
+.answer.outcome-declined,
+.answer.outcome-needs_confirmation {
+  background: #fdf6e7;
+  border-color: #eedcb3;
+}
+
+.tickets {
+  margin-top: 22px;
+  border-top: 1px solid #dbe4d2;
+  padding-top: 12px;
+}
+
+.tickets h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+.tickets ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tickets li {
+  margin-bottom: 8px;
 }

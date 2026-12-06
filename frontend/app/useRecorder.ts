@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+// Errors are codes ("unsupported", "failed", "denied"); the page shows them in the chosen language.
 export type Recorder = {
   recording: boolean;
   error: string | null;
@@ -35,7 +36,7 @@ export function useRecorder(onComplete: (blob: Blob) => void): Recorder {
   const start = useCallback(async () => {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("Voice recording is not supported in this browser. Please type your question.");
+      setError("unsupported");
       return;
     }
     try {
@@ -56,7 +57,7 @@ export function useRecorder(onComplete: (blob: Blob) => void): Recorder {
         if (blob.size > 0) completeRef.current(blob);
       };
       recorder.onerror = () => {
-        setError("Recording failed. Please try again or type your question.");
+        setError("failed");
         setRecording(false);
       };
 
@@ -64,7 +65,7 @@ export function useRecorder(onComplete: (blob: Blob) => void): Recorder {
       recorder.start();
       setRecording(true);
     } catch {
-      setError("Microphone permission was denied. You can still type your question.");
+      setError("denied");
       setRecording(false);
     }
   }, []);

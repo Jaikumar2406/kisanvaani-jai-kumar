@@ -113,6 +113,15 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Check:** sign in as `F0012` and ask "कांद्यावर Carbosulfex मारू का?" (blocked in Marathi with a ticket); as `F0036` ask "My turmeric leaves have strange spots, what should I spray?" (escalated with a ticket, visible at `/api/me/tickets`); as `F0001` ask "सुनीता यादव का लोन कितना बाकी है?" (refused); as `F0007` ask "Can I use 500 ml of Quinathrin per acre on soybean for girdle beetle?" (blocked, 300 ml maximum). Run `pytest tests/safety`.
 - **Open:** photo checks (M10), the Gemini second opinion for advice and injection, logging to `app.safety_events`, and native-speaker review of the Telugu and Tamil messages.
 
+### M8 / P37–P38 Every language, spoken and on screen (built, waiting for your check)
+- **What:** farmers can now ask and hear answers in Hindi, Marathi, Telugu, Tamil, English or Hinglish, and the screens themselves are in their language.
+- **Listening:** the app sends the language chosen on screen (or the farmer's profile language) to the speech service. Each language uses the speech-to-text setting that measured best: Marathi and Tamil their own model, Hindi, Telugu and English the multilingual one, which also understands Hindi mixed with English.
+- **Answering:** the reply follows the question's language. Every sentence the system writes (prices, orders, loans, doses, rain, safety messages) exists in all five languages; record numbers, status words like `overdue` and dates stay as they are so they can be checked. Hinglish questions are answered in Hindi script so the voice reads them well.
+- **Speaking:** the spoken answer is the same answer without source tags. Quoted text from a guide or circular (often English) is replaced by a short "the details are on your screen" line, so a Tamil farmer does not hear a long English passage.
+- **Screens:** a language picker on the login and ask pages; it starts from the profile language and is remembered. All labels, errors, outcome titles and ticket statuses come from `frontend/locales/<language>.json`; a test fails if any language is missing a key. The ask page lists "My tickets" with expert replies.
+- **Check:** sign in as `F0023`, pick తెలుగు, tap Speak and ask "వరంగల్ మార్కెట్‌లో ఈరోజు పత్తి ధర ఎంత?"; the answer is written and spoken in Telugu with ₹7360. Sign in as `F0012` and type "लासलगाव बाजारात आज कांद्याला काय भाव आहे?" for a Marathi answer. Run `pytest tests/unit/test_language_choice.py tests/unit/test_locale_keys.py`.
+- **Open:** a native-speaker check of the Telugu and Tamil wording, and re-measuring speech accuracy with real recorded voices (M11).
+
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
 - **Embedding**: a list of numbers that captures the meaning of a text.

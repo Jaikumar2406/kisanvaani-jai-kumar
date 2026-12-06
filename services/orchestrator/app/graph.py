@@ -15,7 +15,7 @@ from common.models import Verdict
 
 from . import trace as trace_helpers
 from .agents.base import AgentContext
-from .composer import compose as compose_answer
+from .composer import compose as compose_answer, speech_text
 from .intent import classify
 from .planner import plan_agents
 from .runner import run_plan
@@ -178,6 +178,8 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
             "language": state.get("language", "en"),
             "transcript": None,
             "answer_text": text,
+            # What the voice reads: same facts, without citations or quoted document text.
+            "speech_text": speech_text(text, state.get("language", "en")),
             "audio_url": None,
             "caveats": state.get("caveats", []) if keep_answer else [],
             "sources": [source.model_dump() for source in state.get("sources", [])] if keep_answer
