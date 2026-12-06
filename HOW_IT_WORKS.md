@@ -3,7 +3,7 @@
 Plain-language guide. It grows as phases are approved. If you can read this file you can explain the project.
 
 ## The idea in one paragraph
-A farmer speaks, types or sends a photo in their language. The system turns speech into text (Deepgram), works out what the question is about (word rules in every script; a Gemini classifier can be switched on), fetches the facts from tables, feeds or documents, writes a short answer from those facts using reviewed sentence templates, checks the question and the answer are safe (our own code), and speaks it back (Sarvam). If it is not sure, a human expert answers.
+A farmer speaks, types or sends a photo in their language. The system turns speech into text (Deepgram), works out what the question is about (word rules in every script, and Gemini when the rules are unsure), fetches the facts from tables, feeds or documents, writes a short answer from those facts using reviewed sentence templates, checks the question and the answer are safe (our own code), and speaks it back (Sarvam). If it is not sure, a human expert answers.
 
 ## The journey of one question
 ```
@@ -31,7 +31,7 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 | orchestrator | Traffic controller: picks specialists, merges their facts, writes the answer |
 | safety | The last gate before the farmer sees anything; also creates expert tickets |
 | speech | Ears (Deepgram) and mouth (Sarvam) |
-| vision | Checks photo quality (dark, bright, blurry, too small) |
+| vision | Checks photo quality (dark, bright, blurry, too small), then asks Gemini which known pest or disease a clear photo shows |
 | frontend | The web page farmers, officers and experts use |
 
 ## What is built so far
@@ -138,7 +138,7 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **What:** one command asks every evaluation question through the running system, the way a real user would, and writes `EVALUATION.md`.
 - **How:** for each of the 80 questions (54 from the pack, 26 added) it signs in as the person named in the row, asks by text, voice clip or photo, and checks five things: the right kind of outcome (answer, refusal, block, hand-over, retake), the required facts, no forbidden words, the expected source files, and two independent detectors that look for invented numbers and other farmers' data using only the raw pack files.
 - **Extra questions:** every language now has at least 10, covering privacy, prompt injection, local chemical names, stale prices and weather. Writing them found real gaps (Telugu injection phrases, romanised Hinglish names, product names in Telugu and Tamil script, items written in Devanagari by speech-to-text), which are fixed.
-- **Voice clips:** synthesised with Sarvam into `eval/audio/`; the account then ran out of credit, so some voice rows were asked as text and the report says so.
+- **Voice clips:** synthesised with Sarvam into `eval/audio/`, one for every voice row (49).
 - **Check:** with the stack running, `make eval` (or `.\scripts\dev.ps1 eval`), then open `EVALUATION.md`.
 - **Open:** native-speaker review of the Telugu and Tamil wording, real recorded voices, Sarvam credit, and cost per question (M12).
 
@@ -149,7 +149,15 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Cost:** each answer now records what it used (seconds of audio heard, characters spoken, documents searched, LLM calls). From the eval run, a full voice question costs about ₹0.47, and almost all of it is the spoken answer; typed questions cost almost nothing.
 - **Fresh start:** the document index now builds itself on `docker compose up`, so a fresh clone answers document questions without an extra step.
 - **Check:** read `README.md`; `make cost` writes `COST.md`; push to GitHub and watch the `ci` workflow.
-- **Open:** native-speaker review, recorded voices and Sarvam credit (from M11); push to GitHub to see CI run for real.
+- **Open:** native-speaker review and recorded voices (from M11); push to GitHub to see CI run for real.
+
+### M12 / P40 What is on the leaf? (built, waiting for your check)
+- **What:** a farmer can send just a photo of a sick leaf and get an answer from the crop guide, in their own language.
+- **How:** after the quality check, Gemini looks at the photo and may only pick from a short list: the crop, and one of the ten pests or diseases the pack's guides describe (for example soybean rust, rice blast, cotton pink bollworm), or "healthy" or "not sure", with how sure it is. It cannot write advice. If it is sure (0.70 or more) and agrees with any crop the farmer named, the system writes a fixed description such as "soybean leaf with rust pustules" in front of the farmer's words, and the question then goes through the same agents, guide, dose table and safety checks as a typed question.
+- **The farmer is told:** "From your photo, this looks like गेरुआ (rust). This is a computer estimate and can be wrong; an expert can confirm it", in their language, with the pack glossary's local name.
+- **When it is not sure:** nothing changes from before; the farmer's words decide, or they are asked to describe what they see.
+- **Check:** in the app, sign in as F0007, press "Send a photo" and pick `images/public_disease/soybean_rust.jpg`.
+- **Open:** tested on three public-domain photos only, not on farmers' phone photos.
 
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.

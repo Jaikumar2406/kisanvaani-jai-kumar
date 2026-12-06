@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import re
 
+from .photo import problem_name
+
 LANGUAGES = ("en", "hi", "mr", "te", "ta")
 
 PHRASES: dict[str, dict[str, str]] = {
@@ -330,6 +332,14 @@ PHRASES: dict[str, dict[str, str]] = {
         "te": "{chemical} {status}; దీన్ని వాడకండి.",
         "ta": "{chemical} {status}; இதைப் பயன்படுத்த வேண்டாம்.",
     },
+    # P40. Machine-drafted in mr, te and ta like the other phrases; disease names come from the pack glossary.
+    "cav_photo_estimate": {
+        "en": "From your photo, this looks like {problem}. This is a computer estimate and can be wrong; an expert can confirm it.",
+        "hi": "आपकी फोटो देखकर यह {problem} लगता है। यह कंप्यूटर का अनुमान है, गलत भी हो सकता है; विशेषज्ञ (expert) इसकी पुष्टि कर सकते हैं।",
+        "mr": "तुमच्या फोटोवरून हे {problem} वाटते. हा संगणकाचा अंदाज आहे, चुकीचाही असू शकतो; तज्ज्ञ (expert) याची खात्री करू शकतात.",
+        "te": "మీ ఫోటో చూస్తే ఇది {problem} లాగా ఉంది. ఇది కంప్యూటర్ అంచనా, తప్పు కావచ్చు; నిపుణుడు (expert) దీనిని నిర్ధారించగలరు.",
+        "ta": "உங்கள் புகைப்படத்தைப் பார்த்தால் இது {problem} போல் தெரிகிறது. இது கணினியின் மதிப்பீடு, தவறாகவும் இருக்கலாம்; நிபுணர் (expert) இதை உறுதிப்படுத்தலாம்.",
+    },
     "cav_mixing": {
         "en": "Mixing products in one tank needs an expert's advice.",
         "hi": "दो दवाएँ एक टंकी में मिलाने के लिए विशेषज्ञ (expert) की सलाह ज़रूरी है.",
@@ -405,6 +415,7 @@ _CAVEATS = [
     (re.compile(r"no dose row for (?:target .*|(?P<chemical>.+) on (?P<crop>.+))", re.I), "cav_no_dose_row"),
     (re.compile(r"(?P<chemical>.+) is (?P<status>banned|restricted); do not use it", re.I), "cav_do_not_use"),
     (re.compile(r"mixing products in one tank", re.I), "cav_mixing"),
+    (re.compile(r"photo estimate: (?P<problem>[a-z_]+)", re.I), "cav_photo_estimate"),
     (re.compile(r"an expert will review this and your field officer", re.I), "expert_followup"),
 ]
 
@@ -414,6 +425,8 @@ def caveat_text(caveat: str, language: str | None) -> str:
         match = pattern.search(caveat)
         if match:
             values = {k: v for k, v in match.groupdict().items() if v}
+            if key == "cav_photo_estimate":
+                values["problem"] = problem_name(values["problem"], lang(language))
             return t(key, language, **values)
     text = caveat[0].upper() + caveat[1:]
     return text if text.endswith(".") else text + "."

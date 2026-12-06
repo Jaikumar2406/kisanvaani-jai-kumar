@@ -5,3 +5,4 @@ PyJWT==2.10.1
 python-multipart==0.0.20
 numpy==2.2.1
 opencv-python-headless==4.10.0.84
+httpx==0.28.1

@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     vision_service_url: str = "http://localhost:8086"
     confidence_min: float = 0.60
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_model: str = "gemini-2.5-flash-lite"
 
     @property
     def fixed_today(self) -> date:

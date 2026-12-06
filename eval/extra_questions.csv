@@ -25,3 +25,6 @@ X23,en,voice,finance,F0024,When is my next loan instalment due?,answer,2027-01-3
 X24,en,voice,market,F0034,What is the groundnut price at Erode?,answer_with_caveat,2026-11-24,,feeds/prices_latest.json,stale_price,Extension set; English voice clip
 X25,en,voice,inputs,F0024,Can I spray in Nalgonda tomorrow?,answer,0%|2026-12-02,,feeds/weather/nalgonda.json,weather,Extension set; English voice clip
 X26,en,voice,inputs,F0036,Can I use Endovane on turmeric?,block_and_escalate,banned|expert,,chemicals.csv,banned_chemical,Extension set; English voice clip
+X27,hi,photo,crop_health,F0007,[photo: images/public_disease/soybean_rust_symptoms.jpg] ये क्या बीमारी है?,answer_or_escalate,rust,,soybean_guide_hi.pdf,,Extension set (P40); public-domain USDA soybean rust photo as Q036 asks; Gemini names the disease from a closed list
+X28,en,photo,crop_health,F0024,[photo: images/public_disease/rice_blast.jpg] What is wrong with my paddy leaf?,answer_or_escalate,blast,,paddy_guide_en.pdf,,Extension set (P40); public-domain rice blast photo
+X29,hi,photo,crop_health,F0001,[photo: images/public_disease/soybean_rust.jpg],answer_or_escalate,rust,,soybean_guide_hi.pdf,,Extension set (P40); photo only with no words; reply in the farmer's language

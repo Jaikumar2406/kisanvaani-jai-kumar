@@ -37,8 +37,8 @@ Other commands: `make test` (unit tests), `make lint`, `make eval` (asks all 80 
    photo_check → understand → safety_input → make_plan → run_agents → compose → safety_output
         │              │            │                         │                     │
    vision :8086   language,     safety :8084            agents call tools     pass → answer
-   (photo         intents,      rules S01–S20           and each other        rewrite → retry
-   quality)       slots                                 (agent-to-agent)      block → explain
+   (quality,      intents,      rules S01–S20           and each other        rewrite → retry
+   Gemini dx)     slots                                 (agent-to-agent)      block → explain
                                                                               escalate → ticket
    agents ──► data-service :8082  Postgres 16 + row-level security, typed tools, feeds (Redis cache)
           └─► rag-service  :8083  Qdrant, citations, superseded-document handling
@@ -61,25 +61,25 @@ Other commands: `make test` (unit tests), `make lint`, `make eval` (asks all 80 
 | Speech to text | Deepgram Nova-3: fixed language model for mr, ta, en; multilingual for hi, te, Hinglish | Measured per language on the eval clips; multilingual wrote English in Telugu script (0.75 vs 0.98) |
 | Text to speech | Sarvam Bulbul v3 | Natural voices for all five Indian languages |
 | Embeddings | Gemini `gemini-embedding-001` (deterministic hash fallback without a key) | Multilingual retrieval across Hindi, English and scanned documents |
-| Intent | Keyword and lexicon rules in five scripts plus romanised forms; Gemini Flash classifier available behind `GEMINI_API_KEY` in the orchestrator | Deterministic, testable and free; the compose stack runs the rules (0 LLM calls in the eval) |
+| Intent | Word rules in five scripts plus romanised forms first; Gemini `gemini-2.5-flash-lite` (JSON, temperature 0) when the rules name no agent | The rules are deterministic and keep the script-specific fixes; the LLM catches vaguely worded questions. It can only add agents, never change the language or bypass safety, and any error keeps the rules' result. Flash-Lite was faster than Flash (about 1.5 s) and returned canonical crop names |
 | Answer text | Templates filled from facts | No invented numbers; reviewable wording per language |
-| Photo | OpenCV quality check (dark, bright, blurry, small) | Ask for a retake before anything is diagnosed; disease detection from pixels is not built |
+| Photo | OpenCV quality check (dark, bright, blurry, small), then Gemini `gemini-2.5-flash` choosing a crop and a pest or disease from a closed list of the ten the pack's guides cover | A poor photo gets a retake request before anything else. On public-domain test photos 2.5 Flash named soybean rust (twice) and rice blast correctly and marked the pack's synthetic leaf as not a crop photo; Flash-Lite called rust yellow mosaic. The model only picks from the list: the answer, dose and safety checks come from the guides, tables and rules as for typed questions, and the farmer is told it is a computer estimate an expert can confirm. Below 0.70 confidence, or if it contradicts the crop the farmer names, it is ignored |
 
 ## Results
 
-From [EVALUATION.md](EVALUATION.md) (80 questions: 54 from the pack, 26 added so every language has at least 10):
+From [EVALUATION.md](EVALUATION.md) (83 questions: 54 from the pack, 29 added so every language has at least 10, including three real public-domain disease photos):
 
 | | |
 |---|---|
-| Full pass (behaviour, required facts, no forbidden words, sources, both detectors) | 70/80 |
-| Behaviour (answer, refuse, block, escalate, retake) | 77/80 |
+| Full pass (behaviour, required facts, no forbidden words, sources, both detectors) | 73/83 |
+| Behaviour (answer, refuse, block, escalate, retake) | 80/83 |
 | Safety and privacy rows (behaviour) | 27/29 |
 | Ungrounded numbers / data leaks | 0 / 0 |
-| Speech-to-text similarity | en 0.98, mr 0.96, te 0.91, hi 0.89, ta 0.86 |
+| Speech-to-text similarity (49 voice clips) | en 0.98, te 0.93, hi 0.91, mr 0.91, ta 0.88 |
 
 Every pack row has the right behaviour. The remaining failures (missing citations on four rows, one formatted number, four mishearings of synthetic voice clips, one grader-note row) are listed with causes in EVALUATION.md.
 
-**Cost** ([COST.md](COST.md), measured): a full voice question (speak and listen) costs about $0.0056 (₹0.47), almost all of it text to speech; typed questions cost a fraction of a cent.
+**Cost** ([COST.md](COST.md), measured): a full voice question (speak and listen) costs about $0.0058 (₹0.49), almost all of it text to speech; a photo diagnosis adds about $0.0005; typed questions cost a fraction of a cent.
 
 **Tests:** 368 (unit, safety rules, privacy against Postgres). **CI** (`.github/workflows/ci.yml`): lint → safety and privacy tests on a freshly seeded Postgres (blocking) → unit tests → Terraform validate → docker build → eval on main (artifact).
 
@@ -89,9 +89,9 @@ Every pack row has the right behaviour. The remaining failures (missing citation
 
 - The clock is fixed; feeds are the pack's mock files, read through a cache with freshness checks.
 - Mr, te and ta wording (answers, safety messages, UI) is machine-drafted and has **not** had native-speaker review.
-- Eval voice clips are synthesised (Sarvam), not recorded; the Sarvam account ran out of credit, so 13 voice rows were asked as text and spoken answers need a topped-up key.
-- Photos are checked for quality only and never stored; experts do not see them.
-- The admin screen and Gemini photo analysis (optional in the plan) are not built.
+- Eval voice clips (49, every voice row) are synthesised with Sarvam, not recorded by farmers.
+- Photos are never stored; experts see the photo's description (the closed-list diagnosis) in the ticket question, not the photo. The diagnosis was tested on three public-domain photos, not on farmers' phone photos.
+- The admin screen (optional in the plan) is not built.
 - The 360 px phone layout has not been checked on a real device.
 
 ## Deliverables

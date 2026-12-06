@@ -340,39 +340,48 @@ def _parse_payload(raw: str) -> dict:
     return json.loads(cleaned)
 
 
+# Intents Gemini may add. Unsafe and off-topic stay with the rules and the safety service.
+AGENT_INTENTS = ("weather", "market", "crop_health", "inputs", "supply", "finance", "schemes", "order")
+
+
 def gemini_classify(
     text: str,
     language_hint: str | None,
     identity: dict,
     llm: IntentLLM,
 ) -> IntentResult:
-    """Ask Gemini, validate the JSON, then fall back to keywords on any error."""
+    """Rules first; Gemini is asked only when they name no agent.
 
-    fallback = keyword_classify(text, language_hint, identity)
+    The rules' script-aware language and canonical slots are kept. Gemini adds
+    agents beside the document search and fills a missing crop or district only
+    with a name the rules recognise. Any error keeps the rules' result.
+    """
+
+    rules = keyword_classify(text, language_hint, identity)
+    if rules.intents != ["knowledge"] or _has_history(text):
+        return rules
     try:
         # str.format would trip over the JSON braces in the prompt.
         payload = _parse_payload(llm.complete(PROMPT.replace("{question}", text)))
-        intents = [intent for intent in payload.get("intents", []) if intent in INTENTS]
-        if not intents:
-            return fallback
-        slots = dict(fallback.slots)
-        if payload.get("district"):
-            slots["district"] = payload["district"]
-        if payload.get("crop"):
-            slots["crop"] = payload["crop"]
-            slots["commodity"] = payload["crop"]
-        language = payload.get("language")
-        if language not in ("en", "hi", "mr", "te", "ta", "hi-en"):
-            language = fallback.language
-        return IntentResult(intents, language, slots)
-    except (ValueError, TypeError, KeyError, json.JSONDecodeError):
-        return fallback
+        added = [intent for intent in payload.get("intents", []) if intent in AGENT_INTENTS]
+        slots = dict(rules.slots)
+        crop = _first(str(payload.get("crop") or ""), COMMODITIES)
+        if crop and "crop" not in slots:
+            slots["crop"] = crop
+            slots["commodity"] = crop
+        district = _first(str(payload.get("district") or ""), DISTRICTS)
+        if district and "district" not in slots:
+            slots["district"] = district
+        intents = list(dict.fromkeys(added + rules.intents))
+        return IntentResult(intents, rules.language, slots)
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, httpx.HTTPError):
+        return rules
 
 
 class GeminiClient:
     """Tiny synchronous Gemini JSON client; no SDK, no key in code."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.0-flash", timeout: float = 8.0):
+    def __init__(self, api_key: str, model: str = "gemini-2.5-flash-lite", timeout: float = 8.0):
         self.api_key = api_key
         self.model = model
         self.timeout = timeout

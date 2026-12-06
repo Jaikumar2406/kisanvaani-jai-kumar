@@ -16,6 +16,7 @@ from langgraph.graph import END, START, StateGraph
 
 from common.models import Verdict
 
+from . import photo as photo_terms
 from . import trace as trace_helpers
 from .agents.base import AgentContext
 from .composer import compose as compose_answer, speech_text
@@ -85,13 +86,31 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
         except Exception:  # noqa: BLE001 - an unchecked photo is ignored, never trusted
             result = None
         photo = result or {"status": "unchecked"}
-        trace = list(state.get("trace") or [])
-        trace_helpers.add(
-            trace, "photo_check", {key: photo.get(key) for key in ("status", "reason", "brightness", "sharpness")}
-        )
         caveats = list(state.get("caveats") or [])
         if photo["status"] == "unchecked":
             caveats.append("the photo could not be checked; the answer uses your words only")
+        if photo["status"] == "ok" and vision_client is not None:
+            # P40: which known pest or disease does a clear photo show? Only a confident
+            # answer that agrees with the farmer's words is used; it becomes a fixed
+            # description in front of their words, and the reply language stays theirs.
+            crop_in_words = classify(text, None, state.get("identity", {})).slots.get("crop") if text else None
+            try:
+                diagnosis = vision_client.diagnose(image, crop_in_words)
+            except Exception:  # noqa: BLE001 - no diagnosis: the words decide, as before P40
+                diagnosis = {"status": "error"}
+            photo["diagnosis"] = {
+                key: diagnosis.get(key) for key in ("status", "is_crop_photo", "crop", "problem", "confidence")
+            }
+            if photo_terms.accepted(diagnosis, crop_in_words):
+                given["text"] = photo_terms.described(text, diagnosis)
+                given["language_hint"] = language
+                caveats.append(photo_terms.estimate_caveat(diagnosis))
+        trace = list(state.get("trace") or [])
+        trace_helpers.add(
+            trace,
+            "photo_check",
+            {key: photo.get(key) for key in ("status", "reason", "brightness", "sharpness", "diagnosis")},
+        )
         return {"input": given, "language": language, "photo": photo, "trace": trace, "caveats": caveats}
 
     def route_photo(state: RunState) -> str:
@@ -108,7 +127,7 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
         return _respond(state, "retake_photo", Verdict(verdict="PASS"), phrase(key, state.get("language", "en")))
 
     def describe_node(state: RunState) -> dict:
-        # No photo analysis yet (P40): ask for words rather than guess from pixels.
+        # The photo gave no confident diagnosis and there are no words: ask for them.
         text = phrase("photo_describe", state.get("language", "en"))
         response = _respond(state, "answered", Verdict(verdict="PASS"), text)
         response["response"]["needs_info"] = ["description"]

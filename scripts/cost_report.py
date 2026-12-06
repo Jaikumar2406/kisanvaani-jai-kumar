@@ -4,8 +4,8 @@
 
 Usage per answer comes from the running system: knowledge-base queries embedded
 with Gemini (orchestrator), Deepgram seconds and model mode (speech-service),
-characters sent to Sarvam TTS (gateway), and LLM calls (0 while intent
-classification runs in keyword mode). Prices are below with where they came
+characters sent to Sarvam TTS (gateway), and LLM calls (Gemini is asked only when the
+rules name no agent). Prices are below with where they came
 from; check them on the providers' pricing pages before budgeting.
 """
 
@@ -28,14 +28,21 @@ PRICES = {
     "tts_inr_per_10k_chars": 30.0,
     # Gemini gemini-embedding-001 (USD per 1M input tokens).
     "embed_per_1m_tokens": 0.15,
-    # Gemini Flash for intent (USD per 1M input tokens); not called in keyword mode.
-    "llm_input_per_1m_tokens": 0.15,
+    # Gemini 2.5 Flash-Lite for intent when the word rules name no agent (USD per 1M tokens).
+    "llm_input_per_1m_tokens": 0.10,
+    "llm_output_per_1m_tokens": 0.40,
+    # Gemini 2.5 Flash for the photo diagnosis (USD per 1M tokens; thinking is billed as output).
+    "photo_input_per_1m_tokens": 0.30,
+    "photo_output_per_1m_tokens": 2.50,
 }
+LLM_OUTPUT_TOKENS_PER_CALL = 40  # the JSON reply is about 30 tokens; rounded up
 SOURCES = [
     "Deepgram: deepgram.com/pricing (Nova-3 pre-recorded PAYG $0.0043/min monolingual, $0.0052/min multilingual), "
     "as reported by several pricing summaries on the check date",
     "Sarvam: sarvam.ai/api-pricing (Bulbul v3 INR 30 per 10,000 characters; V4 Flash INR 20)",
-    "Gemini: ai.google.dev/pricing (gemini-embedding-001 $0.15 per 1M input tokens)",
+    "Gemini: ai.google.dev/pricing (gemini-embedding-001 $0.15 per 1M input tokens; "
+    "gemini-2.5-flash-lite $0.10 input, $0.40 output per 1M tokens; "
+    "gemini-2.5-flash $0.30 input, $2.50 output per 1M tokens, as reported by pricing summaries)",
 ]
 
 
@@ -51,8 +58,23 @@ def question_cost(row: dict) -> dict:
     stt = (usage.get("stt_seconds") or 0.0) / 60 * stt_rate
     tts = (usage.get("tts_chars") or 0) / 10_000 * PRICES["tts_inr_per_10k_chars"] * USD_PER_INR
     embed = tokens(usage.get("embedding_chars") or 0) / 1e6 * PRICES["embed_per_1m_tokens"]
-    llm = tokens(usage.get("llm_prompt_chars") or 0) / 1e6 * PRICES["llm_input_per_1m_tokens"]
-    return {"stt": stt, "tts": tts, "embed": embed, "llm": llm, "total": stt + tts + embed + llm}
+    llm = llm_cost(usage)
+    photo = photo_cost(usage)
+    return {"stt": stt, "tts": tts, "embed": embed, "llm": llm, "photo": photo,
+            "total": stt + tts + embed + llm + photo}
+
+
+def photo_cost(usage: dict) -> float:
+    """Measured: the tokens Gemini reported for the photo diagnosis."""
+
+    return ((usage.get("photo_input_tokens") or 0) / 1e6 * PRICES["photo_input_per_1m_tokens"]
+            + (usage.get("photo_output_tokens") or 0) / 1e6 * PRICES["photo_output_per_1m_tokens"])
+
+
+def llm_cost(usage: dict) -> float:
+    prompt = tokens(usage.get("llm_prompt_chars") or 0) / 1e6 * PRICES["llm_input_per_1m_tokens"]
+    reply = (usage.get("llm_calls") or 0) * LLM_OUTPUT_TOKENS_PER_CALL / 1e6 * PRICES["llm_output_per_1m_tokens"]
+    return prompt + reply
 
 
 def voice_loop_cost(row: dict, stt_seconds: float, multilingual: bool) -> float:
@@ -62,7 +84,7 @@ def voice_loop_cost(row: dict, stt_seconds: float, multilingual: bool) -> float:
     stt_rate = PRICES["stt_multilingual_per_min"] if multilingual else PRICES["stt_monolingual_per_min"]
     tts = row.get("speech_chars", 0) / 10_000 * PRICES["tts_inr_per_10k_chars"] * USD_PER_INR
     embed = tokens(usage.get("embedding_chars") or 0) / 1e6 * PRICES["embed_per_1m_tokens"]
-    return stt_seconds / 60 * stt_rate + tts + embed
+    return stt_seconds / 60 * stt_rate + tts + embed + llm_cost(usage)
 
 
 def usd(value: float) -> str:
@@ -101,14 +123,18 @@ def main() -> None:
         f"| Speech to text, Deepgram Nova-3 multilingual (hi, te, Hinglish) | ${PRICES['stt_multilingual_per_min']}/min |",
         f"| Text to speech, Sarvam Bulbul v3 | ₹{PRICES['tts_inr_per_10k_chars']:.0f} per 10,000 characters |",
         f"| Query embedding, Gemini gemini-embedding-001 | ${PRICES['embed_per_1m_tokens']} per 1M tokens (1 token per character assumed, conservative) |",
-        "| LLM (Gemini Flash intent) | not called: intent runs in keyword mode |",
+        f"| Photo diagnosis, Gemini 2.5 Flash (measured tokens per photo) | "
+        f"${PRICES['photo_input_per_1m_tokens']} input, ${PRICES['photo_output_per_1m_tokens']} output per 1M tokens |",
+        f"| LLM, Gemini 2.5 Flash-Lite (intent, only when the word rules name no agent) | "
+        f"${PRICES['llm_input_per_1m_tokens']} input, ${PRICES['llm_output_per_1m_tokens']} output per 1M tokens |",
         "",
         "Sources: " + "; ".join(SOURCES) + ". Several are third-party summaries; confirm on the official pages.",
         "",
         "## Measured cost per question (as asked)",
         "",
         "Voice questions pay for speech to text and for the spoken answer; text and photo questions pay only "
-        "for knowledge-base query embeddings (most answers come from tables and cost nothing per question).",
+        "for knowledge-base query embeddings and, when the word rules are unsure, one LLM call (most answers come "
+        "from tables and cost nothing per question).",
         "",
         "| sent as | questions | average | worst | average (INR) |",
         "|---|---|---|---|---|",
@@ -143,15 +169,25 @@ def main() -> None:
     all_loop = [voice_loop_cost(r, overall_seconds, modes.get(r["language"], True)) for r in rows]
     share = defaultdict(float)
     for r in voice:
-        for part in ("stt", "tts", "embed"):
+        for part in ("stt", "tts", "embed", "llm"):
             share[part] += r["cost"][part]
     total_voice = sum(share.values()) or 1.0
+    llm_rows = [r for r in rows if (r.get("usage") or {}).get("llm_calls")]
+    photo_rows = [r for r in rows if (r.get("usage") or {}).get("photo_diagnose_calls")]
     lines += [
         "",
         "## What drives the cost",
         "",
         f"- For voice questions as measured: speech to text {100 * share['stt'] / total_voice:.0f}%, "
-        f"text to speech {100 * share['tts'] / total_voice:.0f}%, embeddings {100 * share['embed'] / total_voice:.0f}%.",
+        f"text to speech {100 * share['tts'] / total_voice:.0f}%, embeddings {100 * share['embed'] / total_voice:.0f}%, "
+        f"LLM {100 * share['llm'] / total_voice:.0f}%.",
+        f"- The LLM was asked on {len(llm_rows)} of {len(rows)} questions (the rest were placed by the word rules); "
+        f"one call costs about {usd(statistics.mean([r['cost']['llm'] for r in llm_rows]) if llm_rows else 0.0)}.",
+        f"- Photo diagnosis ran on {len(photo_rows)} photo questions: about "
+        f"{usd(statistics.mean([r['cost']['photo'] for r in photo_rows]) if photo_rows else 0.0)} per photo "
+        f"({statistics.mean([r['usage']['photo_input_tokens'] for r in photo_rows]) if photo_rows else 0:.0f} input and "
+        f"{statistics.mean([r['usage']['photo_output_tokens'] for r in photo_rows]) if photo_rows else 0:.0f} output "
+        "tokens measured, thinking included). Photos that fail the quality check are never sent.",
         f"- Average full voice loop across all {len(rows)} questions: {usd(statistics.mean(all_loop))} "
         f"({inr(statistics.mean(all_loop))}); per 1,000 questions about {usd(1000 * statistics.mean(all_loop))}.",
         "- Spoken answers read only the localised sentences, not quoted document text (M8), which keeps TTS short.",
@@ -159,8 +195,6 @@ def main() -> None:
         "- Not included: fixed monthly infrastructure (Cloud Run, Cloud SQL, Memorystore, the Qdrant VM, the VPC "
         "connector in `infra/terraform`); per question it depends on volume and should be priced from the cloud "
         "pricing calculator for the chosen region.",
-        "- If Gemini Flash is switched on for intent, add one LLM call per question; the default model id "
-        "`gemini-2.0-flash` may be retired, so pick a current Flash model first.",
         "",
     ]
     (ROOT / "COST.md").write_text("\n".join(lines), encoding="utf-8")

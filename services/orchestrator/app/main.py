@@ -70,5 +70,8 @@ def run(body: RunRequest, authorization: str | None = Header(default=None)) -> d
         "embedding_chars": knowledge_client.query_chars,
         "llm_calls": intent_llm.calls if intent_llm else 0,
         "llm_prompt_chars": intent_llm.prompt_chars if intent_llm else 0,
+        "photo_diagnose_calls": vision_client.diagnose_calls,
+        "photo_input_tokens": vision_client.diagnose_input_tokens,
+        "photo_output_tokens": vision_client.diagnose_output_tokens,
     }
     return response

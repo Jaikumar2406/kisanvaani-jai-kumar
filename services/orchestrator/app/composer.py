@@ -517,7 +517,9 @@ def compose(state: dict) -> str:
         if section and section not in sections:
             sections.append(section)
     if sections:
-        return "\n".join(sections)
+        # P40: an answer that started from a photo diagnosis says it is an estimate.
+        notes = [caveat_text(c, language) for c in state.get("caveats") or [] if c.startswith("photo estimate:")]
+        return "\n".join(sections + notes)
     return _fallback(state, language)
 
 

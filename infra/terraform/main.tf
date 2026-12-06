@@ -174,8 +174,8 @@ module "vision_service" {
   port            = 8086
   service_account = google_service_account.runtime.email
   vpc_connector   = module.network.connector_id
-  env             = {}
-  secret_env      = local.jwt
+  env             = { VISION_MODEL = "gemini-2.5-flash" }
+  secret_env      = merge(local.jwt, { GEMINI_API_KEY = module.secrets.ids["gemini-api-key"] })
 }
 
 module "orchestrator" {

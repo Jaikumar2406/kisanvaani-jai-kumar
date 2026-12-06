@@ -140,6 +140,9 @@ services:
       VISION_SERVICE_URL: http://vision-service:8086
       FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
       CONFIDENCE_MIN: ${CONFIDENCE_MIN:-0.60}
+      # Gemini classifies a question only when the word rules name no agent; empty key = rules only.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${LLM_MODEL:-gemini-2.5-flash-lite}
     depends_on:
       data-service:
         condition: service_healthy
@@ -165,6 +168,9 @@ services:
       context: ./services/vision-service
     environment:
       JWT_SECRET: ${JWT_SECRET:-change_me_jwt_secret}
+      # P40 photo diagnosis; empty key = quality check only, the farmer's words decide.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      VISION_MODEL: ${VISION_MODEL:-gemini-2.5-flash}
     healthcheck:
       test:
         - "CMD"

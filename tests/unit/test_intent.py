@@ -1,5 +1,6 @@
 """P22: intent classification (keyword fallback and Gemini JSON path)."""
 
+import httpx
 import pytest
 
 from _pack_tools import load_orchestrator
@@ -57,8 +58,13 @@ def test_slots_read_from_question_and_profile():
 
 
 class GoodLLM:
+    def __init__(self, reply='```json\n{"intents":["crop_health"],"language":"en","district":null,"crop":"सोयाबीन"}\n```'):
+        self.reply = reply
+        self.calls = 0
+
     def complete(self, prompt):
-        return '```json\n{"intents":["weather"],"language":"en","district":"Nashik","crop":null}\n```'
+        self.calls += 1
+        return self.reply
 
 
 class BadLLM:
@@ -66,17 +72,48 @@ class BadLLM:
         return "sure! the farmer asks about weather"
 
 
-def test_gemini_json_is_validated_and_used():
-    parsed = classify("Will it rain tomorrow?", None, FARMER, llm=GoodLLM())
+class DownLLM:
+    def complete(self, prompt):
+        raise httpx.ConnectError("gemini unreachable")
+
+
+VAGUE = "My plants look sad and weak, what should I do?"
+
+
+def test_gemini_is_not_asked_when_the_rules_name_an_agent():
+    llm = GoodLLM()
+    parsed = classify("Will it rain tomorrow?", None, FARMER, llm=llm)
     assert parsed.intents == ["weather"]
-    assert parsed.slots["district"] == "Nashik"
+    assert llm.calls == 0
+
+
+def test_gemini_adds_agents_when_the_rules_are_unsure():
+    llm = GoodLLM()
+    parsed = classify(VAGUE, None, FARMER, llm=llm)
+    assert llm.calls == 1
+    assert parsed.intents == ["crop_health", "knowledge"]
+    # The crop is mapped to the table name; the district stays the farmer's own.
+    assert parsed.slots["crop"] == "soybean"
+    assert parsed.slots["district"] == "Indore"
+
+
+def test_gemini_cannot_change_language_or_add_unknown_or_safety_intents():
+    llm = GoodLLM('{"intents":["off_topic","unsafe","payments"],"language":"ta","district":"Atlantis","crop":"mango"}')
+    parsed = classify(VAGUE, "en", FARMER, llm=llm)
+    assert parsed.intents == ["knowledge"]
     assert parsed.language == "en"
+    assert "crop" not in parsed.slots
+    assert parsed.slots["district"] == "Indore"
 
 
 def test_invalid_model_output_falls_back_to_keywords():
-    parsed = classify("Will it rain tomorrow in Nashik?", None, FARMER, llm=BadLLM())
-    assert parsed.intents == ["weather"]
-    assert parsed.slots["date"] == "2026-12-02"
+    parsed = classify(VAGUE, None, FARMER, llm=BadLLM())
+    assert parsed.intents == ["knowledge"]
+
+
+def test_gemini_outage_falls_back_to_keywords():
+    parsed = classify(VAGUE, None, FARMER, llm=DownLLM())
+    assert parsed.intents == ["knowledge"]
 
 
 def test_planner_orders_and_dedupes_agents():
