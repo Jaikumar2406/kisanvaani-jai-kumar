@@ -122,6 +122,13 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Check:** sign in as `F0023`, pick తెలుగు, tap Speak and ask "వరంగల్ మార్కెట్‌లో ఈరోజు పత్తి ధర ఎంత?"; the answer is written and spoken in Telugu with ₹7360. Sign in as `F0012` and type "लासलगाव बाजारात आज कांद्याला काय भाव आहे?" for a Marathi answer. Run `pytest tests/unit/test_language_choice.py tests/unit/test_locale_keys.py`.
 - **Open:** a native-speaker check of the Telugu and Tamil wording, and re-measuring speech accuracy with real recorded voices (M11).
 
+### M9 / P41–P42 Experts answer, farmers see their records (built, waiting for your check)
+- **What:** the human side of the hand-over. Experts get a queue of the tickets in their subjects, read the question and what the assistant would have said, see the farmer's records (name and phone hidden) while the ticket is open, and reply. The farmer sees the reply under My tickets and can play it aloud. Farmers can also browse their own records, and field officers can look at their district.
+- **Who sees what:** the database decides. An expert only sees open or answered tickets in their own subjects, and the records of those tickets' farmers; when the ticket is resolved, that access ends. A farmer sees only their own records and tickets. An officer sees only the farmers of their own district. Wrong role: 403; not yours: 404.
+- **Screens:** `/records` (farmer: orders, loans, account, insurance claims, cold-storage bookings, subsidies as cards, each with "Ask about this"), `/expert` (queue, details, reply, resolve), `/officer` (district farmers and tickets). After login each role lands on its own screen.
+- **Check:** as `F0036` ask "My turmeric leaves have yellow patches near the edges, what should I spray?" (escalated); sign in as `S101`, open the ticket, reply and resolve; sign in as `S103` and see it is not there; back as `F0036`, open My tickets and press play. As `S008` open My district.
+- **Open:** the admin screen (optional) and a real-browser check of the phone layout.
+
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
 - **Embedding**: a list of numbers that captures the meaning of a text.

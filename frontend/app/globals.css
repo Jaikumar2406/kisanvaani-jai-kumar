@@ -199,3 +199,165 @@ button.danger {
 .tickets li {
   margin-bottom: 8px;
 }
+
+/* --- M9 screens: header, tabs, cards, expert split view ------------------ */
+.card.wide {
+  max-width: 1040px;
+}
+
+.page-header h1 {
+  margin-bottom: 2px;
+}
+
+.nav {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nav a {
+  color: #2f7d32;
+  text-decoration: none;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+button.tab {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: #eef4e6;
+  color: #2f5d32;
+}
+
+button.tab.active {
+  background: #2f7d32;
+  color: #ffffff;
+}
+
+button.small {
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.record-card {
+  display: block;
+  text-align: left;
+  border: 1px solid #dbe4d2;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fbfdf8;
+  color: inherit;
+  font-weight: 400;
+}
+
+.record-card.clickable {
+  margin: 0;
+  cursor: pointer;
+}
+
+.record-card dl {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+.record-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dashed #e3eadb;
+}
+
+.record-card dt {
+  color: #5a6b57;
+}
+
+.record-card dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.queue li {
+  margin-bottom: 8px;
+}
+
+button.queue-item {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  background: #f1f7ea;
+  color: inherit;
+  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+button.queue-item.active {
+  outline: 2px solid #2f7d32;
+}
+
+.detail h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.detail h3 {
+  margin: 16px 0 4px;
+  font-size: 15px;
+}
+
+.draft,
+.reply {
+  white-space: pre-wrap;
+  background: #f5f7f2;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 4px 0;
+}
+
+/* Phones (360 px): one column everywhere. */
+@media (max-width: 720px) {
+  main {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+  }
+}

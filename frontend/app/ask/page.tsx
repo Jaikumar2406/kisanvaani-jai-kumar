@@ -3,15 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { LANGUAGE_NAMES, LanguagePicker, useI18n } from "../i18n";
+import { LANGUAGE_NAMES, useI18n } from "../i18n";
+import { Header, useSession } from "../shell";
 import { useRecorder } from "../useRecorder";
-
-type Me = {
-  user_id: string;
-  role: string;
-  district: string | null;
-  language: string | null;
-};
 
 type Source = {
   type: string;
@@ -44,8 +38,9 @@ type Ticket = {
 export default function AskPage() {
   const router = useRouter();
   const { lang, setLang, applyProfile, t, list } = useI18n();
-  const [me, setMe] = useState<Me | null>(null);
+  const me = useSession(applyProfile);
   const [text, setText] = useState("");
+  const [playing, setPlaying] = useState<string | null>(null);
   const [answer, setAnswer] = useState<AskResponse | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -61,24 +56,11 @@ export default function AskPage() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((response) => {
-        if (response.status === 401) {
-          router.replace("/login");
-          return null;
-        }
-        return response.json();
-      })
-      .then((data) => {
-        if (data) {
-          setMe(data as Me);
-          applyProfile((data as Me).language);
-        }
-      })
-      .catch(() => setError(t("common.cannot_reach")));
     loadTickets();
-    // Load once; a language change must not refetch the profile.
-  }, [router, loadTickets]);
+    // "Ask about this" on the records page arrives as ?q=...
+    const prefill = new URLSearchParams(window.location.search).get("q");
+    if (prefill) setText(prefill);
+  }, [loadTickets]);
 
   function show(data: AskResponse) {
     setAnswer(data);
@@ -143,32 +125,12 @@ export default function AskPage() {
     }
   }
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
-  }
-
   const samples = list("ask.samples");
 
   return (
     <main>
       <div className="card">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h1>{t("app.title")}</h1>
-            <p className="muted">
-              {me
-                ? `${me.role} · ${me.user_id}${me.district ? ` · ${me.district}` : ""}`
-                : t("common.loading")}
-            </p>
-          </div>
-          <div className="row">
-            <LanguagePicker lang={lang} onChange={setLang} label={t("common.language")} />
-            <button type="button" className="secondary" onClick={logout}>
-              {t("common.log_out")}
-            </button>
-          </div>
-        </div>
+        <Header title={t("app.title")} me={me} lang={lang} setLang={setLang} t={t} />
         <p className="muted">{t("app.tagline")}</p>
 
         <form onSubmit={submit}>
@@ -269,11 +231,20 @@ export default function AskPage() {
                     <strong>{ticket.ticket_id}</strong> · {t(`tickets.status.${ticket.status}`)}
                     {ticket.question ? <div className="muted">{ticket.question}</div> : null}
                     {ticket.messages.length > 0 ? (
-                      ticket.messages.map((message, index) => (
-                        <div key={index}>
-                          {t("tickets.reply")}: {message.text}
-                        </div>
-                      ))
+                      <>
+                        {ticket.messages.map((message, index) => (
+                          <div key={index}>
+                            {t("tickets.reply")}: {message.text}
+                          </div>
+                        ))}
+                        {playing === ticket.ticket_id ? (
+                          <audio controls autoPlay src={`/api/me/tickets/${ticket.ticket_id}/audio`} style={{ width: "100%" }} />
+                        ) : (
+                          <button type="button" className="secondary small" onClick={() => setPlaying(ticket.ticket_id)}>
+                            {t("tickets.play")}
+                          </button>
+                        )}
+                      </>
                     ) : (
                       <div className="muted">{t("tickets.waiting")}</div>
                     )}

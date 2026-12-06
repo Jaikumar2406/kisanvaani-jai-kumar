@@ -1,0 +1,88 @@
+"""P41-P42 gateway routes: role guards first, then the caller's token goes upstream."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app.main as gateway_main
+import app.screens as screens
+
+ACCOUNTS = {
+    "F0036": {"role": "farmer", "display_name_masked": "M*** S***", "district": "Erode", "language": "en"},
+    "S101": {"role": "expert", "display_name_masked": "D*** A***", "district": None, "language": "en"},
+    "S008": {"role": "field_officer", "display_name_masked": "F*** O***", "district": "Erode", "language": "ta"},
+}
+
+
+class _Upstream:
+    def __init__(self, status_code=200, payload=None):
+        self.status_code, self._payload = status_code, payload or {"ok": True}
+
+    def json(self):
+        return self._payload
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    seen: list[tuple] = []
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def request(self, method, url, headers=None, **kwargs):
+            seen.append((method, url, headers, kwargs))
+            return _Upstream(404, {"detail": "not_found"}) if url.endswith("/TKT-99999") else _Upstream()
+
+    monkeypatch.setattr(gateway_main, "lookup_identity", lambda _settings, login_id: dict(ACCOUNTS[login_id]))
+    monkeypatch.setattr(screens.httpx, "AsyncClient", Client)
+    return seen
+
+
+def _client(user: str) -> TestClient:
+    client = TestClient(gateway_main.app)
+    assert client.post("/auth/login", json={"id": user, "code": "123456"}).status_code == 200
+    return client
+
+
+@pytest.mark.parametrize(
+    ("user", "method", "path"),
+    [
+        ("F0036", "get", "/expert/tickets"),
+        ("F0036", "post", "/expert/tickets/TKT-00001/resolve"),
+        ("F0036", "get", "/officer/farmers"),
+        ("S008", "get", "/expert/tickets"),
+        ("S101", "get", "/officer/farmers/F0036"),
+        ("S101", "get", "/me/records"),
+    ],
+)
+def test_wrong_role_is_refused_before_any_upstream_call(user, method, path, calls):
+    response = getattr(_client(user), method)(path)
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_routes_forward_the_callers_token(calls):
+    expert = _client("S101")
+    assert expert.get("/expert/tickets", params={"status": "open"}).status_code == 200
+    assert expert.post("/expert/tickets/TKT-00001/reply", json={"text": "Send a photo"}).status_code == 200
+    method, url, headers, kwargs = calls[-1]
+    assert method == "POST" and url.endswith("/expert/tickets/TKT-00001/reply")
+    assert headers["Authorization"].startswith("Bearer ")
+    assert kwargs["json"]["text"] == "Send a photo"
+    assert calls[0][3]["params"] == {"status": "open"}
+
+
+def test_not_found_upstream_stays_not_found(calls):
+    assert _client("S101").get("/expert/tickets/TKT-99999").status_code == 404
+
+
+def test_requests_need_a_login(calls):
+    assert TestClient(gateway_main.app).get("/me/records").status_code == 401

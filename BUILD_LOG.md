@@ -47,8 +47,8 @@ Status key: todo | built (waiting for your check) | approved
 | P38 | UI languages | built (M8, waiting for your check) | |
 | P39 | Photo quality check | todo | |
 | P40 | Crop photo analysis with Gemini | todo | |
-| P41 | Expert dashboard | todo | |
-| P42 | Farmer records and officer views | todo | |
+| P41 | Expert dashboard | built (M9, waiting for your check) | |
+| P42 | Farmer records and officer views | built (M9, waiting for your check) | |
 | P43 | Admin stub | todo | |
 | P44 | Eval runner | todo | |
 | P45 | Extra questions and voice clips | todo | |
@@ -197,3 +197,18 @@ Covers the other spoken languages and Hinglish (P37) and the interface in five l
   - The language measurements used Sarvam's voice, not farmers'; re-measure with the M11 recorded clips.
   - Document excerpts (guides, circulars) stay in the document's language on screen; translating them would need a reviewed translation step.
   - Item names and ledger descriptions are data and stay as written in the pack (mostly English).
+
+### M9 / P41-P42 - expert dashboard, farmer records and officer view (2026-12-06)
+Covers the expert dashboard (P41) and the farmer records and officer views (P42). The admin stub (P43) is optional in the plan and first in the cut order; it is not built.
+- **Database:** `003_tickets.sql` adds an expert UPDATE policy (open/answered tickets in their domains may become answered) and an expert INSERT policy on `app.ticket_messages` (only as themselves, only on tickets they can see). Resolving goes through `app.resolve_ticket()` (SECURITY DEFINER, same expert and domain checks): PostgreSQL checks an updated row against the SELECT policies, and the expert SELECT policy hides resolved tickets on purpose (M1b), so a plain UPDATE to `resolved` was refused.
+- **data-service (`app/views.py`):** `/me/profile`, `/me/records` (six kinds); `/expert/tickets` (queue, optional status), `/expert/tickets/{ref}` (question, language, rule, intents, facts, the assistant's draft and sources, replies), `/expert/tickets/{ref}/records` (the ticket farmer's profile and records), `/expert/tickets/{ref}/reply`, `/expert/tickets/{ref}/resolve`; `/officer/farmers`, `/officer/farmers/{id}`, `/officer/tickets`. Every query runs in the caller's RLS identity; an expert's domains are read from `app.staff` on the server; names and phones are masked; columns are fixed in code. Role checks return 403, anything not visible returns 404.
+- **Gateway:** `app/screens.py` proxies the same routes after a role check (403 before any upstream call); `GET /me/tickets/{ref}/audio` speaks the expert's latest reply in the ticket language (the farmer's play button), only for the caller's own tickets.
+- **Orchestrator:** the ticket context now keeps the assistant's draft and the cited source files, so the expert sees what would have been said.
+- **Frontend:** `app/shell.tsx` (session, header with role-based navigation, records tabs as cards, masked farmer card); `/records` (farmer: orders, loans, account, claims, bookings, subsidies, each card with "Ask about this", which opens `/ask` with a pre-filled question in the UI language); `/expert` (queue with status filter, detail with draft, sources, facts, masked farmer and records, replies, reply in a chosen language, resolve); `/officer` (district farmers, masked, read-only records, district tickets); the ask page's "My tickets" has a play button for expert replies; login sends experts to `/expert` and officers to `/officer`. 79 new UI keys in all five languages; one-column layout under 720 px.
+- **Verified live through the gateway (23 checks, all pass):** a farmer escalation opens a ticket; the crop expert (S101) sees it and only crop_health/inputs tickets; the finance expert (S103) sees none of them and gets 404 on the detail and on reply; the detail carries question, language, rule and context; the farmer card is masked (`M*** S***`, `91XXXXXXXX36`); the reply sets the ticket to answered and the farmer sees it and can play it (312 KB MP3), another farmer gets 404; the farmer gets 403 on the expert queue and sees only their own six record kinds; the Erode officer (S008) sees only Erode farmers (masked), 404 for an Indore farmer, the district ticket, 403 on the expert queue; resolving removes the ticket from the queue and the expert's access to the farmer's records, and the farmer still sees the reply. All five pages build and serve.
+- **Tests:** `tests/privacy/test_expert_scope.py` (reply and answer only in domain, no replying as someone else, farmers and officers cannot reply, resolve only in domain and access ends, the function refuses non-experts, the expert reads only the ticket farmer), `tests/unit/test_gateway_screens.py` (role guards before any upstream call, the token is forwarded, 404 stays 404, login required), and a locale test that every "Ask about this" question reaches the right agent in every language (it found that the Tamil and Telugu words for booking were missing from the lexicon). Full suite with the Postgres tunnel: **331 passed**.
+- **Open / handed on:**
+  - Admin stub (P43) not built (optional). `app.queries` is still not written, so the officer view shows district tickets rather than district queries.
+  - The 360 px layout is CSS only and was not checked in a real browser; please check it.
+  - Expert and officer UI strings in te, ta and mr are machine-drafted like the rest.
+  - Live checks replied to and resolved test tickets (TKT-00077) in the local database.

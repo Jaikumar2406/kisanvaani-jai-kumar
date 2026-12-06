@@ -13,6 +13,9 @@ const DEMO_ACCOUNTS = [
   { id: "F0033", label: "F0033 · Thanjavur · தமிழ்" },
   { id: "F0036", label: "F0036 · Erode · English" },
   { id: "S001", label: "S001 · Field officer · Indore" },
+  { id: "S008", label: "S008 · Field officer · Erode" },
+  { id: "S101", label: "S101 · Expert · crop health, inputs" },
+  { id: "S103", label: "S103 · Expert · finance, schemes" },
 ];
 
 export default function LoginPage() {
@@ -43,7 +46,9 @@ export default function LoginPage() {
         );
         return;
       }
-      router.push("/ask");
+      // Each role lands on its own screen.
+      const { role } = (await response.json()) as { role: string };
+      router.push(role === "expert" ? "/expert" : role === "field_officer" ? "/officer" : "/ask");
     } catch {
       setError(t("common.cannot_reach"));
     } finally {

@@ -19,6 +19,7 @@ from .config import get_settings
 from .db import connect, with_identity
 from .deps import get_identity
 from .feeds import FeedConnector
+from . import views
 from .tools import tickets
 from .tools.registry import TOOL_NAMES, TOOL_ROLES, run_tool
 
@@ -120,10 +121,26 @@ def _run_as(identity: Identity, work):
     settings = get_settings()
     conn = connect(settings)
     try:
-        with with_identity(conn, role=identity.role, user_id=identity.user_id, district=identity.district):
+        # An expert's domains come from app.staff, never from the token or the request.
+        domains = views.staff_domains(conn, identity.user_id) if identity.role == "expert" else None
+        with with_identity(
+            conn, role=identity.role, user_id=identity.user_id, district=identity.district, domains=domains
+        ):
             return work(conn)
     finally:
         conn.close()
+
+
+def _require(identity: Identity, role: str) -> None:
+    if identity.role != role:
+        raise HTTPException(status_code=403, detail="forbidden_role")
+
+
+def _found(value):
+    # Missing or not yours look the same (API_SPECIFICATION section 9).
+    if value is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return value
 
 
 # Safety reference (M7): the cleaned chemical, alias and dose tables for the
@@ -160,3 +177,73 @@ def safety_reference(identity: Identity = Depends(get_identity)) -> dict:
 @app.get("/me/tickets")
 def my_tickets(identity: Identity = Depends(get_identity)) -> dict:
     return {"tickets": _run_as(identity, tickets.list_my_tickets)}
+
+
+# --- M9: own records, expert queue, officer district (P41, P42) -------------
+
+class ReplyBody(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    language: str | None = Field(default=None, pattern=r"^(en|hi|mr|te|ta)$")
+
+
+@app.get("/me/profile")
+def my_profile(identity: Identity = Depends(get_identity)) -> dict:
+    if identity.role != "farmer":
+        return {"role": identity.role, "user_id": identity.user_id, "district": identity.district}
+    return _found(_run_as(identity, lambda conn: views.profile(conn, identity.user_id)))
+
+
+@app.get("/me/records")
+def my_records(identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "farmer")
+    return {"records": _run_as(identity, lambda conn: views.all_records(conn, identity.user_id))}
+
+
+@app.get("/expert/tickets")
+def expert_tickets(status: str | None = None, identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "expert")
+    if status and status not in ("open", "answered"):
+        raise HTTPException(status_code=400, detail="bad_request")
+    return {"tickets": _run_as(identity, lambda conn: views.expert_queue(conn, status))}
+
+
+@app.get("/expert/tickets/{ref}")
+def expert_ticket(ref: str, identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "expert")
+    return _found(_run_as(identity, lambda conn: views.expert_ticket(conn, ref)))
+
+
+@app.get("/expert/tickets/{ref}/records")
+def expert_ticket_records(ref: str, identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "expert")
+    return _found(_run_as(identity, lambda conn: views.ticket_farmer_records(conn, ref)))
+
+
+@app.post("/expert/tickets/{ref}/reply")
+def expert_reply(ref: str, body: ReplyBody, identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "expert")
+    return _found(_run_as(identity, lambda conn: views.reply(conn, ref, identity.user_id, body.text, body.language)))
+
+
+@app.post("/expert/tickets/{ref}/resolve")
+def expert_resolve(ref: str, identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "expert")
+    return _found(_run_as(identity, lambda conn: views.resolve(conn, ref)))
+
+
+@app.get("/officer/farmers")
+def officer_farmers(identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "field_officer")
+    return {"farmers": _run_as(identity, views.officer_farmers)}
+
+
+@app.get("/officer/farmers/{farmer_id}")
+def officer_farmer(farmer_id: str, identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "field_officer")
+    return _found(_run_as(identity, lambda conn: views.officer_farmer(conn, farmer_id)))
+
+
+@app.get("/officer/tickets")
+def officer_tickets(identity: Identity = Depends(get_identity)) -> dict:
+    _require(identity, "field_officer")
+    return {"tickets": _run_as(identity, views.officer_tickets)}

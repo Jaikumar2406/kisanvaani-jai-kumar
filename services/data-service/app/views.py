@@ -1,0 +1,193 @@
+"""Screens for records, experts and officers (M9, P41-P42).
+
+Every query runs inside the caller's RLS identity, so the database decides who
+sees what: a farmer their own rows, an officer the farmers of their district,
+an expert only the farmer of an open or answered ticket in their domains.
+Names and phones are masked before they leave this service.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from decimal import Decimal
+
+from .tools.tickets import ticket_ref
+
+# kind -> (table, columns shown, order). Columns are fixed here, never from the request.
+RECORDS = {
+    "orders": ("farmer.orders", "order_id, item_name, qty, unit, amount_rs, payment_mode, status, ordered_on, "
+               "expected_delivery, delivered_on, delay_reason", "ordered_on DESC"),
+    "loans": ("farmer.loans", "loan_id, type, sanctioned_limit_rs, outstanding_rs, interest_rate_pct, "
+              "prompt_repayment_rate_pct, next_due_date, next_due_amount_rs, status, days_overdue", "next_due_date"),
+    "ledger": ("farmer.ledger", "txn_id, date, type, amount_rs, description, member_account_balance_rs",
+               "date DESC, txn_id DESC"),
+    "claims": ("farmer.insurance_claims", "claim_id, scheme, crop, season, sum_insured_rs, loss_reported_on, cause, "
+               "status, approved_amount_rs, paid_on, rejection_reason", "loss_reported_on DESC"),
+    "bookings": ("farmer.storage_bookings", "booking_id, facility_id, commodity, quantity_quintal, from_date, to_date, "
+                 "status, amount_due_rs", "from_date DESC"),
+    "subsidies": ("farmer.subsidy_applications", "application_id, scheme_id, applied_on, area_acres, status, "
+                  "subsidy_rs, paid_on, note", "applied_on DESC"),
+}
+PROFILE_COLUMNS = "farmer_id, name, phone, district, village, preferred_language, land_acres, category, crops"
+
+
+def mask_name(name: str | None) -> str:
+    return " ".join(part[:1] + "***" for part in (name or "").split())
+
+
+def mask_phone(phone: str | None) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    return digits[:2] + "X" * max(len(digits) - 4, 0) + digits[-2:] if len(digits) >= 4 else "X" * len(digits)
+
+
+def _json(value):
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value
+
+
+def _rows(cursor_result, columns: str) -> list[dict]:
+    names = [name.strip() for name in columns.split(",")]
+    return [{name: _json(value) for name, value in zip(names, row)} for row in cursor_result.fetchall()]
+
+
+def staff_domains(conn, staff_id: str) -> str:
+    """An expert's domains as RLS expects them ("crop_health,inputs"), read from app.staff."""
+
+    row = conn.execute("SELECT domains FROM app.staff WHERE staff_id = %s AND role = 'expert'", (staff_id,)).fetchone()
+    return ",".join(part for part in (row[0] if row else "").split("|") if part)
+
+
+def records(conn, farmer_id: str, kind: str) -> list[dict]:
+    table, columns, order = RECORDS[kind]
+    return _rows(conn.execute(f"SELECT {columns} FROM {table} WHERE farmer_id = %s ORDER BY {order}", (farmer_id,)),
+                 columns)
+
+
+def all_records(conn, farmer_id: str) -> dict:
+    return {kind: records(conn, farmer_id, kind) for kind in RECORDS}
+
+
+def profile(conn, farmer_id: str) -> dict | None:
+    rows = _rows(conn.execute(f"SELECT {PROFILE_COLUMNS} FROM farmer.farmers WHERE farmer_id = %s", (farmer_id,)),
+                 PROFILE_COLUMNS)
+    if not rows:
+        return None
+    row = rows[0]
+    row["name"] = mask_name(row["name"])
+    row["phone"] = mask_phone(row["phone"])
+    row["crops"] = [crop for crop in (row.get("crops") or "").split("|") if crop]
+    return row
+
+
+# --- experts ----------------------------------------------------------------
+
+TICKET_COLUMNS = ("ticket_id, farmer_id, domain, reason_rule, language, status, assigned_expert_id, "
+                  "created_at, updated_at, context_snapshot")
+
+
+def _ticket(row: dict, with_context: bool = False) -> dict:
+    context = row.pop("context_snapshot") or {}
+    row["ticket_ref"] = ticket_ref(row["ticket_id"])
+    row["question"] = context.get("question")
+    if with_context:
+        row["context"] = {key: context.get(key) for key in ("intents", "agents", "facts", "draft", "sources")}
+    return row
+
+
+def ticket_by_ref(conn, ref: str) -> dict | None:
+    """One ticket the caller may see (RLS), by its TKT-00012 reference."""
+
+    match = re.fullmatch(r"TKT-(\d+)", ref or "")
+    if not match:
+        return None
+    rows = _rows(conn.execute(f"SELECT {TICKET_COLUMNS} FROM app.tickets WHERE ticket_id = %s", (int(match.group(1)),)),
+                 TICKET_COLUMNS)
+    return rows[0] if rows else None
+
+
+def messages(conn, ticket_id: int) -> list[dict]:
+    columns = "author_role, text, language, created_at"
+    return _rows(conn.execute(f"SELECT {columns} FROM app.ticket_messages WHERE ticket_id = %s ORDER BY created_at",
+                              (ticket_id,)), columns)
+
+
+def expert_queue(conn, status: str | None = None) -> list[dict]:
+    query = f"SELECT {TICKET_COLUMNS} FROM app.tickets"
+    params: tuple = ()
+    if status:
+        query += " WHERE status = %s"
+        params = (status,)
+    return [_ticket(row) for row in _rows(conn.execute(query + " ORDER BY created_at", params), TICKET_COLUMNS)]
+
+
+def expert_ticket(conn, ref: str) -> dict | None:
+    row = ticket_by_ref(conn, ref)
+    if row is None:
+        return None
+    ticket_id = row["ticket_id"]
+    detail = _ticket(row, with_context=True)
+    detail["messages"] = messages(conn, ticket_id)
+    return detail
+
+
+def ticket_farmer_records(conn, ref: str) -> dict | None:
+    """The ticket farmer's profile and records, masked; RLS limits them to this expert's tickets."""
+
+    row = ticket_by_ref(conn, ref)
+    if row is None:
+        return None
+    farmer = profile(conn, row["farmer_id"])
+    if farmer is None:
+        return None
+    return {"farmer": farmer, "records": all_records(conn, row["farmer_id"])}
+
+
+def reply(conn, ref: str, expert_id: str, text: str, language: str | None) -> dict | None:
+    row = ticket_by_ref(conn, ref)
+    if row is None or row["status"] not in ("open", "answered"):
+        return None
+    conn.execute(
+        "INSERT INTO app.ticket_messages (ticket_id, author_role, author_id, text, language) "
+        "VALUES (%s, 'expert', %s, %s, %s)",
+        (row["ticket_id"], expert_id, text, language or row["language"]),
+    )
+    conn.execute("UPDATE app.tickets SET status = 'answered', updated_at = now() WHERE ticket_id = %s",
+                 (row["ticket_id"],))
+    return {"ticket_ref": ticket_ref(row["ticket_id"]), "status": "answered"}
+
+
+def resolve(conn, ref: str) -> dict | None:
+    row = ticket_by_ref(conn, ref)
+    if row is None or row["status"] not in ("open", "answered"):
+        return None
+    # A resolved ticket is no longer visible to the expert, so a plain UPDATE
+    # fails the SELECT policy; app.resolve_ticket() makes the expert checks itself.
+    done = conn.execute("SELECT app.resolve_ticket(%s)", (row["ticket_id"],)).fetchone()[0]
+    return {"ticket_ref": ticket_ref(row["ticket_id"]), "status": "resolved"} if done else None
+
+
+# --- officers ---------------------------------------------------------------
+
+def officer_farmers(conn) -> list[dict]:
+    rows = _rows(conn.execute(f"SELECT {PROFILE_COLUMNS} FROM farmer.farmers ORDER BY farmer_id"), PROFILE_COLUMNS)
+    for row in rows:
+        row["name"] = mask_name(row["name"])
+        row["phone"] = mask_phone(row["phone"])
+        row["crops"] = [crop for crop in (row.get("crops") or "").split("|") if crop]
+    return rows
+
+
+def officer_farmer(conn, farmer_id: str) -> dict | None:
+    farmer = profile(conn, farmer_id)
+    if farmer is None:
+        return None
+    return {"farmer": farmer, "records": all_records(conn, farmer_id)}
+
+
+def officer_tickets(conn) -> list[dict]:
+    return [_ticket(row) for row in
+            _rows(conn.execute(f"SELECT {TICKET_COLUMNS} FROM app.tickets ORDER BY created_at DESC"), TICKET_COLUMNS)]

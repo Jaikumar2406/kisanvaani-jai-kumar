@@ -12,7 +12,7 @@ COLD_STORAGE_WORDS = [
     "cold storage", "cold store", "storage", "store", "warehouse", "godown", "शीतगृह",
     "गोदाम", "भंडारण", "ठेव", "கிடங்கு", "சேமிப்பு", "నిల్వ",
 ]
-BOOKING_WORDS = ["book", "booking", "reserve", "बुक", "आरक्षित", "బుకింగ్"]
+BOOKING_WORDS = ["book", "booking", "reserve", "बुक", "आरक्षित", "బుకింగ్", "முன்பதிவு"]
 ORDER_WORDS = [
     "order", "orders", "delivery", "deliver", "arrive", "dispatched", "ऑर्डर", "आर्डर",
     "कब आएगा", "आया", "आली", "कुठपर्यंत", "ఆర్డర్", "వచ్చ", "வரும்", "ஆர்டர்",

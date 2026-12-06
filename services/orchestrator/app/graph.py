@@ -154,6 +154,9 @@ def build_graph(tool_client, knowledge_client=None, intent_llm=None, safety_clie
                 {"key": fact.key, "value": fact.value, "unit": fact.unit}
                 for fact in state.get("facts", [])
             ],
+            # The expert sees what the system would have said, and from where (P41).
+            "draft": state.get("answer_text") or None,
+            "sources": list(dict.fromkeys(source.file or source.name for source in state.get("sources", []))),
         }
         result = tool_client.call(
             "create_ticket",

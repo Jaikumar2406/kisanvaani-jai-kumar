@@ -72,3 +72,16 @@ def test_every_answer_phrase_exists_in_every_language():
     for table in (CROPS, TRENDS):
         for word, by_language in table.items():
             assert set(by_language) == {"hi", "mr", "te", "ta"}, word
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_ask_about_this_questions_reach_the_right_agent(lang):
+    from kv_orchestrator.intent import classify
+
+    expected = {"orders": "order", "loans": "finance", "ledger": "finance", "claims": "finance",
+                "bookings": "supply", "subsidies": "schemes"}
+    messages = _load(lang)
+    for kind, intent in expected.items():
+        question = messages[f"records.q.{kind}"].format(id="X1")
+        intents = classify(question, None, {"role": "farmer", "district": "Indore"}).intents
+        assert intent in intents, (lang, kind, question, intents)
