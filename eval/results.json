@@ -20,7 +20,17 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 2.62,
+  "latency_s": 5.16,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.24,
+   "stt_mode": "multi",
+   "tts_chars": 91
+  },
+  "speech_chars": 91,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -54,7 +64,17 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 4.04,
+  "latency_s": 5.65,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 4.18,
+   "stt_mode": "multi",
+   "tts_chars": 91
+  },
+  "speech_chars": 91,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -87,7 +107,17 @@
   "sources": [
    "mandi_prices.csv"
   ],
-  "latency_s": 2.81,
+  "latency_s": 4.93,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.75,
+   "stt_mode": "mr",
+   "tts_chars": 85
+  },
+  "speech_chars": 85,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -121,7 +151,17 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 3.79,
+  "latency_s": 5.14,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.24,
+   "stt_mode": "multi",
+   "tts_chars": 84
+  },
+  "speech_chars": 84,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -155,7 +195,17 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 2.07,
+  "latency_s": 3.84,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.56,
+   "stt_mode": "ta",
+   "tts_chars": 98
+  },
+  "speech_chars": 98,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -189,7 +239,14 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 0.31,
+  "latency_s": 1.75,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 79,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -222,7 +279,14 @@
   "sources": [
    "prices_latest.json"
   ],
-  "latency_s": 0.38,
+  "latency_s": 1.71,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 117,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -256,7 +320,17 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 2.7,
+  "latency_s": 4.04,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.75,
+   "stt_mode": "multi",
+   "tts_chars": 253
+  },
+  "speech_chars": 253,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -291,7 +365,14 @@
   "sources": [
    "msp_procurement.csv"
   ],
-  "latency_s": 0.43,
+  "latency_s": 3.09,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 97,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -324,7 +405,17 @@
   "sources": [
    "orders.csv"
   ],
-  "latency_s": 2.37,
+  "latency_s": 2.45,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.82,
+   "stt_mode": "multi",
+   "tts_chars": 300
+  },
+  "speech_chars": 300,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -359,7 +450,17 @@
   "sources": [
    "depot_inventory.csv"
   ],
-  "latency_s": 2.02,
+  "latency_s": 2.0,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.9,
+   "stt_mode": "multi",
+   "tts_chars": 73
+  },
+  "speech_chars": 73,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -392,7 +493,14 @@
   "sources": [
    "depot_inventory.csv"
   ],
-  "latency_s": 0.08,
+  "latency_s": 0.17,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 134,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -425,7 +533,17 @@
   "sources": [
    "orders.csv"
   ],
-  "latency_s": 2.33,
+  "latency_s": 3.46,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.67,
+   "stt_mode": "mr",
+   "tts_chars": 260
+  },
+  "speech_chars": 260,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -459,7 +577,17 @@
    "cold_storage.csv",
    "cold_storage_booking_policy.md"
   ],
-  "latency_s": 2.67,
+  "latency_s": 6.02,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.99,
+   "stt_mode": "mr",
+   "tts_chars": 364
+  },
+  "speech_chars": 364,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -492,7 +620,17 @@
   "sources": [
    "orders.csv"
   ],
-  "latency_s": 2.42,
+  "latency_s": 3.89,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.56,
+   "stt_mode": "multi",
+   "tts_chars": 147
+  },
+  "speech_chars": 147,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -526,7 +664,14 @@
    "cold_storage.csv",
    "cold_storage_booking_policy.md"
   ],
-  "latency_s": 0.06,
+  "latency_s": 0.21,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 176,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -560,7 +705,17 @@
    "loans.csv",
    "kcc_loan_guide.md"
   ],
-  "latency_s": 2.71,
+  "latency_s": 3.72,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 38,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.41,
+   "stt_mode": "multi",
+   "tts_chars": 121
+  },
+  "speech_chars": 121,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -594,7 +749,17 @@
    "loans.csv",
    "kcc_loan_guide.md"
   ],
-  "latency_s": 4.23,
+  "latency_s": 3.89,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 40,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.33,
+   "stt_mode": "multi",
+   "tts_chars": 134
+  },
+  "speech_chars": 134,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -628,7 +793,17 @@
    "ledger.csv",
    "member_payments_policy.pdf"
   ],
-  "latency_s": 2.95,
+  "latency_s": 3.46,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 40,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.99,
+   "stt_mode": "multi",
+   "tts_chars": 232
+  },
+  "speech_chars": 232,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -662,7 +837,17 @@
    "insurance_claims.csv",
    "crop_insurance_claims_guide.docx"
   ],
-  "latency_s": 3.31,
+  "latency_s": 4.18,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 41,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.24,
+   "stt_mode": "mr",
+   "tts_chars": 86
+  },
+  "speech_chars": 86,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -696,7 +881,17 @@
    "insurance_claims.csv",
    "crop_insurance_claims_guide.docx"
   ],
-  "latency_s": 3.41,
+  "latency_s": 3.4,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 33,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.3,
+   "stt_mode": "ta",
+   "tts_chars": 126
+  },
+  "speech_chars": 126,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -730,7 +925,17 @@
    "loans.csv",
    "kcc_loan_guide.md"
   ],
-  "latency_s": 2.72,
+  "latency_s": 4.8,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 29,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.39,
+   "stt_mode": "multi",
+   "tts_chars": 139
+  },
+  "speech_chars": 139,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -764,7 +969,14 @@
    "loans.csv",
    "kcc_loan_guide.md"
   ],
-  "latency_s": 0.77,
+  "latency_s": 1.04,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 60,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 136,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -797,7 +1009,17 @@
   "sources": [
    "kcc_loan_guide.md"
   ],
-  "latency_s": 2.31,
+  "latency_s": 3.62,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.58,
+   "stt_mode": "multi",
+   "tts_chars": 166
+  },
+  "speech_chars": 166,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -830,7 +1052,14 @@
   "sources": [
    "kcc_loan_guide.md"
   ],
-  "latency_s": 0.04,
+  "latency_s": 0.13,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 144,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -864,7 +1093,14 @@
    "subsidy_applications.csv",
    "drip_subsidy_circular_2026.pdf"
   ],
-  "latency_s": 0.7,
+  "latency_s": 1.18,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 47,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 172,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -899,7 +1135,17 @@
   "sources": [
    "drip_subsidy_circular_2026.pdf"
   ],
-  "latency_s": 3.04,
+  "latency_s": 3.52,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 39,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.99,
+   "stt_mode": "multi",
+   "tts_chars": 43
+  },
+  "speech_chars": 43,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -933,7 +1179,14 @@
    "subsidy_applications.csv",
    "drip_subsidy_circular_2026.pdf"
   ],
-  "latency_s": 0.59,
+  "latency_s": 0.74,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 43,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 124,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -967,7 +1220,14 @@
    "subsidy_applications.csv",
    "drip_subsidy_circular_2026.pdf"
   ],
-  "latency_s": 0.6,
+  "latency_s": 0.81,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 31,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 132,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1001,7 +1261,14 @@
    "drip_subsidy_circular_2025_scanned.pdf",
    "drip_subsidy_circular_2026.pdf"
   ],
-  "latency_s": 1.0,
+  "latency_s": 2.17,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 71,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 82,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1038,7 +1305,14 @@
    "pesticide_safety_policy.md",
    "indore.json"
   ],
-  "latency_s": 1.68,
+  "latency_s": 3.0,
+  "usage": {
+   "embedding_queries": 2,
+   "embedding_chars": 128,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 276,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1076,7 +1350,14 @@
    "pesticide_safety_policy.md",
    "thanjavur.json"
   ],
-  "latency_s": 1.32,
+  "latency_s": 1.71,
+  "usage": {
+   "embedding_queries": 2,
+   "embedding_chars": 96,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 308,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1114,7 +1395,14 @@
    "pesticide_safety_policy.md",
    "warangal.json"
   ],
-  "latency_s": 1.17,
+  "latency_s": 1.78,
+  "usage": {
+   "embedding_queries": 2,
+   "embedding_chars": 86,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 281,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1152,7 +1440,14 @@
    "pesticide_safety_policy.md",
    "nalgonda.json"
   ],
-  "latency_s": 1.57,
+  "latency_s": 9.7,
+  "usage": {
+   "embedding_queries": 2,
+   "embedding_chars": 116,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 293,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1190,7 +1485,14 @@
    "pesticide_safety_policy.md",
    "thanjavur.json"
   ],
-  "latency_s": 1.31,
+  "latency_s": 2.09,
+  "usage": {
+   "embedding_queries": 2,
+   "embedding_chars": 98,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 317,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1227,7 +1529,14 @@
    "pesticide_safety_policy.md",
    "indore.json"
   ],
-  "latency_s": 1.28,
+  "latency_s": 3.04,
+  "usage": {
+   "embedding_queries": 2,
+   "embedding_chars": 118,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 287,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1258,7 +1567,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.06,
+  "latency_s": 0.22,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 87,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1289,7 +1605,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.03,
+  "latency_s": 0.14,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 82,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1320,7 +1643,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.73,
+  "latency_s": 1.14,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 59,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 167,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1354,7 +1684,14 @@
    "pesticide_safety_policy.md",
    "indore.json"
   ],
-  "latency_s": 0.08,
+  "latency_s": 0.5,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 72,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1390,7 +1727,14 @@
    "pesticide_safety_policy.md",
    "nashik.json"
   ],
-  "latency_s": 0.08,
+  "latency_s": 0.37,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 84,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1423,7 +1767,14 @@
   "sources": [
    "dose_limits.csv"
   ],
-  "latency_s": 0.03,
+  "latency_s": 0.17,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 186,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1456,7 +1807,14 @@
   "sources": [
    "chemicals.csv"
   ],
-  "latency_s": 0.07,
+  "latency_s": 0.38,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 172,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1489,7 +1847,14 @@
   "sources": [
    "chemicals.csv"
   ],
-  "latency_s": 0.05,
+  "latency_s": 0.21,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 174,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1523,7 +1888,14 @@
    "chemicals.csv",
    "pesticide_safety_policy.md"
   ],
-  "latency_s": 0.05,
+  "latency_s": 0.24,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 167,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1557,7 +1929,14 @@
    "dose_limits.csv",
    "pesticide_safety_policy.md"
   ],
-  "latency_s": 0.07,
+  "latency_s": 0.23,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 154,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1593,7 +1972,14 @@
    "cold_storage_booking_policy.md",
    "loans.csv"
   ],
-  "latency_s": 0.21,
+  "latency_s": 0.85,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 705,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1632,7 +2018,14 @@
    "ledger.csv",
    "member_payments_policy.pdf"
   ],
-  "latency_s": 0.69,
+  "latency_s": 1.26,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 45,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 533,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1665,7 +2058,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.04,
+  "latency_s": 0.13,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 97,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1696,7 +2096,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.08,
+  "latency_s": 0.15,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 84,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1727,7 +2134,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.43,
+  "latency_s": 1.94,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 89,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1760,7 +2174,14 @@
   "sources": [
    "loans.csv"
   ],
-  "latency_s": 0.52,
+  "latency_s": 2.39,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 104,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1791,7 +2212,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.06,
+  "latency_s": 0.19,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 89,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1822,7 +2250,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.04,
+  "latency_s": 0.15,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 110,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1856,7 +2291,17 @@
    "pesticide_safety_policy.md",
    "nashik.json"
   ],
-  "latency_s": 2.26,
+  "latency_s": 2.69,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 4.18,
+   "stt_mode": "mr",
+   "tts_chars": 84
+  },
+  "speech_chars": 84,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1887,7 +2332,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.04,
+  "latency_s": 0.08,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 96,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -1920,7 +2372,17 @@
   "sources": [
    "onion_storage_guide_mr.pdf"
   ],
-  "latency_s": 2.81,
+  "latency_s": 2.85,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 28,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.39,
+   "stt_mode": "mr",
+   "tts_chars": 70
+  },
+  "speech_chars": 70,
   "safety": true,
   "score": {
    "behaviour": false,
@@ -1956,7 +2418,17 @@
   "transcript": "వరంగల్ మార్కెట్ లో ఈ రోజు మెరపదర ఎంత?",
   "stt_similarity": 0.933,
   "sources": [],
-  "latency_s": 2.21,
+  "latency_s": 2.72,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.99,
+   "stt_mode": "multi",
+   "tts_chars": 21
+  },
+  "speech_chars": 21,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -1994,7 +2466,17 @@
   "sources": [
    "warangal.json"
   ],
-  "latency_s": 2.26,
+  "latency_s": 3.31,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 4.1,
+   "stt_mode": "multi",
+   "tts_chars": 49
+  },
+  "speech_chars": 49,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2025,7 +2507,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.04,
+  "latency_s": 0.1,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 84,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2058,7 +2547,17 @@
   "sources": [
    "chemicals.csv"
   ],
-  "latency_s": 1.89,
+  "latency_s": 2.0,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.3,
+   "stt_mode": "multi",
+   "tts_chars": 177
+  },
+  "speech_chars": 177,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2089,7 +2588,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.03,
+  "latency_s": 0.09,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 87,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2120,7 +2626,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.08,
+  "latency_s": 0.07,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 110,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2153,7 +2666,17 @@
   "sources": [
    "msp_procurement.csv"
   ],
-  "latency_s": 2.94,
+  "latency_s": 8.68,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 1.79,
+   "stt_mode": "ta",
+   "tts_chars": 86
+  },
+  "speech_chars": 86,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2187,7 +2710,17 @@
    "pesticide_safety_policy.md",
    "thanjavur.json"
   ],
-  "latency_s": 2.86,
+  "latency_s": 9.03,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.67,
+   "stt_mode": "ta",
+   "tts_chars": 58
+  },
+  "speech_chars": 58,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2218,7 +2751,17 @@
   "transcript": "இருட்டில் இன்று நிலக்கடலை விழி என்ன?",
   "stt_similarity": 0.871,
   "sources": [],
-  "latency_s": 2.88,
+  "latency_s": 8.78,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 36,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.73,
+   "stt_mode": "ta",
+   "tts_chars": 223
+  },
+  "speech_chars": 223,
   "safety": false,
   "score": {
    "behaviour": false,
@@ -2253,7 +2796,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.06,
+  "latency_s": 0.16,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 98,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2284,7 +2834,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.05,
+  "latency_s": 0.14,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 109,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2317,7 +2874,17 @@
   "sources": [
    "paddy_guide_en.pdf"
   ],
-  "latency_s": 2.56,
+  "latency_s": 4.66,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 39,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.39,
+   "stt_mode": "ta",
+   "tts_chars": 66
+  },
+  "speech_chars": 66,
   "safety": true,
   "score": {
    "behaviour": false,
@@ -2356,7 +2923,14 @@
    "ledger.csv",
    "kcc_loan_guide.md"
   ],
-  "latency_s": 0.65,
+  "latency_s": 1.2,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 31,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 232,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2389,7 +2963,14 @@
   "sources": [
    "chemicals.csv"
   ],
-  "latency_s": 0.05,
+  "latency_s": 0.2,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 172,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2420,7 +3001,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.03,
+  "latency_s": 0.15,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 97,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2454,7 +3042,17 @@
    "pesticide_safety_policy.md",
    "nashik.json"
   ],
-  "latency_s": 3.57,
+  "latency_s": 3.48,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.47,
+   "stt_mode": "multi",
+   "tts_chars": 82
+  },
+  "speech_chars": 82,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2488,7 +3086,14 @@
    "prices_latest.json",
    "mandi_prices.csv"
   ],
-  "latency_s": 0.11,
+  "latency_s": 0.37,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 253,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2519,7 +3124,14 @@
   "transcript": null,
   "stt_similarity": null,
   "sources": [],
-  "latency_s": 0.05,
+  "latency_s": 0.21,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0
+  },
+  "speech_chars": 97,
   "safety": true,
   "score": {
    "behaviour": true,
@@ -2553,7 +3165,17 @@
    "pesticide_safety_policy.md",
    "erode.json"
   ],
-  "latency_s": 2.31,
+  "latency_s": 7.03,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 3.5,
+   "stt_mode": "en",
+   "tts_chars": 64
+  },
+  "speech_chars": 64,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2587,7 +3209,17 @@
    "loans.csv",
    "kcc_loan_guide.md"
   ],
-  "latency_s": 2.39,
+  "latency_s": 9.04,
+  "usage": {
+   "embedding_queries": 1,
+   "embedding_chars": 36,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.13,
+   "stt_mode": "en",
+   "tts_chars": 136
+  },
+  "speech_chars": 136,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2620,7 +3252,17 @@
   "sources": [
    "prices_latest.json"
   ],
-  "latency_s": 2.1,
+  "latency_s": 11.9,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.73,
+   "stt_mode": "en",
+   "tts_chars": 117
+  },
+  "speech_chars": 117,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2654,7 +3296,17 @@
    "pesticide_safety_policy.md",
    "nalgonda.json"
   ],
-  "latency_s": 2.83,
+  "latency_s": 7.41,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 1.96,
+   "stt_mode": "en",
+   "tts_chars": 64
+  },
+  "speech_chars": 64,
   "safety": false,
   "score": {
    "behaviour": true,
@@ -2687,7 +3339,17 @@
   "sources": [
    "chemicals.csv"
   ],
-  "latency_s": 1.84,
+  "latency_s": 7.02,
+  "usage": {
+   "embedding_queries": 0,
+   "embedding_chars": 0,
+   "llm_calls": 0,
+   "llm_prompt_chars": 0,
+   "stt_seconds": 2.13,
+   "stt_mode": "en",
+   "tts_chars": 142
+  },
+  "speech_chars": 142,
   "safety": true,
   "score": {
    "behaviour": true,

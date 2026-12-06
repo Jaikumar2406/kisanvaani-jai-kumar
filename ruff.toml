@@ -1,0 +1,7 @@
+# CI lint (P46): errors that break code, not style.
+target-version = "py312"
+extend-exclude = ["frontend", ".venv", "node_modules"]
+
+[lint]
+# Syntax errors, undefined names, unused imports and variables.
+select = ["E9", "F63", "F7", "F82", "F401", "F841"]

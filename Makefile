@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 
-.PHONY: help env up down reset logs ps health seed test eval
+.PHONY: help env up down reset logs ps health seed test eval lint cost
 
 help:
 	@echo "make up      copy .env if missing, build and start the stack, then health check"
@@ -11,6 +11,8 @@ help:
 	@echo "make health  curl gateway and data-service health"
 	@echo "make test    run unit tests"
 	@echo "make eval    ask every eval question through the running stack and write EVALUATION.md"
+	@echo "make lint    ruff (the same check as CI)"
+	@echo "make cost    cost per question from the last eval run, written to COST.md"
 
 env:
 	@if [ ! -f .env ]; then cp .env.example .env; echo "created .env from .env.example"; else echo ".env already exists"; fi
@@ -46,3 +48,9 @@ test:
 
 eval:
 	python eval/run_eval.py --synthesize
+
+lint:
+	ruff check .
+
+cost:
+	python scripts/cost_report.py

@@ -1,0 +1,148 @@
+# CI (P46). Order: lint -> safety and privacy tests (blocking) -> unit tests ->
+# docker build. No API keys are used: Gemini, Deepgram and Sarvam are faked in
+# the tests, and RAG falls back to its deterministic embedding without a key.
+# A failing safety or privacy test fails the build. The eval runs on main only
+# and is uploaded as an artifact; it does not block.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff==0.8.4
+      - run: ruff check .
+
+  safety-privacy:
+    name: safety and privacy tests (blocking)
+    needs: lint
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: kisanvaani
+          POSTGRES_USER: kisanvaani
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kisanvaani -d kisanvaani"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: kisanvaani
+      POSTGRES_USER: kisanvaani
+      POSTGRES_PASSWORD: ci_password
+      APP_DB_PASSWORD: ci_app_password
+      PYTHONPATH: ${{ github.workspace }}/libs/common
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - run: pip install -r requirements-test.txt
+      - name: Load the data pack under row-level security
+        working-directory: services/data-service
+        env:
+          DATA_PACK_DIR: ${{ github.workspace }}
+        run: python -m app.seed.load
+      - name: Safety rules and privacy (RLS) tests
+        run: python -m pytest tests/safety tests/privacy -q
+      - name: Privacy tests must not have been skipped
+        run: |
+          python -m pytest tests/privacy -q -rs | tee privacy.txt
+          if grep -q "skipped" privacy.txt; then echo "privacy tests were skipped: no database"; exit 1; fi
+
+  unit:
+    needs: safety-privacy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      - run: pip install -r requirements-test.txt
+      - run: python -m pytest tests/unit -q
+
+  terraform:
+    needs: lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  docker-build:
+    needs: unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose build
+
+  eval:
+    name: eval on main (artifact, not blocking)
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: docker-build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install httpx==0.28.1
+      # Optional repository secret: with it retrieval uses Gemini embeddings (70/80 locally);
+      # without it the hash fallback misses document passages and those rows escalate (61/80).
+      - name: Write .env
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cp .env.example .env
+          sed -i "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=${GEMINI_API_KEY}|" .env
+      - name: Start the stack (seed and ingest run as one-shot jobs)
+        run: docker compose up -d --build --wait --wait-timeout 600
+      - name: Ask every eval question (voice rows as text; no speech keys in CI)
+        run: python eval/run_eval.py --no-voice --docs eval/doc_texts.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation
+          path: |
+            EVALUATION.md
+            eval/results.json
+      - if: always()
+        run: docker compose logs --no-color > compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-logs
+          path: compose.log

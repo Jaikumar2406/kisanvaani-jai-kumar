@@ -1,4 +1,4 @@
-> **Note (5 Dec):** written for the v1 stack. Where it names Pinecone, Vite or a hand-written orchestrator, `docs/ARCHITECTURE.md` and `docs/TECH_STACK.md` are authoritative.
+> **Note:** early entries name the v1 stack (Pinecone, Vite, a hand-written orchestrator). The built stack is Next.js, FastAPI, LangGraph and Qdrant; see README.md.
 
 # BUILD_LOG
 
@@ -52,9 +52,9 @@ Status key: todo | built (waiting for your check) | approved
 | P43 | Admin stub | todo | |
 | P44 | Eval runner | built (M11, waiting for your check) | |
 | P45 | Extra questions and voice clips | built (M11, waiting for your check) | |
-| P46 | CI pipeline | todo | |
-| P47 | Terraform and cost per question | todo | |
-| P48 | Final docs and fresh-clone test | todo | |
+| P46 | CI pipeline | built (M12, waiting for your check) | |
+| P47 | Terraform and cost per question | built (M12, waiting for your check) | |
+| P48 | Final docs and fresh-clone test | built (M12, waiting for your check) | |
 
 ## Assumptions
 - Provider choices: Gemini Flash (LLM), Deepgram (STT), Sarvam (TTS), Pinecone (vector DB).
@@ -238,3 +238,14 @@ Covers the eval runner (P44) and the extra questions and voice clips (P45).
   - **Native-speaker review of the Telugu and Tamil questions (pack) and of all mr/te/ta wording (questions, answers, messages, UI) has not been done** and must be done by a person; fixes go into AI_LOG.
   - Recorded human voice clips (the README asks to record audio); the current clips are synthetic.
   - Cost per question is not measured (M12, P47).
+
+### M12 / P46-P48 - CI, Terraform, cost per question, final docs and fresh-clone test (2026-12-06)
+- **CI (P46, `.github/workflows/ci.yml`):** lint (`ruff.toml`: syntax errors, undefined names, unused imports and variables; two unused imports fixed) -> safety and privacy tests against a Postgres service seeded by `python -m app.seed.load` (blocking; a second step fails the job if the privacy tests skipped for lack of a database) -> unit tests (tesseract installed for OCR tests) -> `terraform fmt/validate` -> `docker compose build` -> on main only, the eval with `--no-voice` uploaded as an artifact (`continue-on-error`). No provider keys are needed; an optional `GEMINI_API_KEY` repository secret improves the eval's retrieval. `requirements-test.txt` pins what the tests import. Rehearsed locally: a fresh Postgres 16 seeded with the CI recipe ran safety and privacy **118 passed**; turning off the banned-chemical branch of S01 made **8 safety tests fail**, so a broken rule fails the build. Not pushed: GitHub will run it on the first push.
+- **Terraform (P47, `infra/terraform`):** Google Cloud, asia-south1. Modules network (VPC, subnet, Serverless VPC connector, private services access, Qdrant firewall), secrets (Secret Manager; JWT secret and DB passwords generated), database (Cloud SQL Postgres 16, private IP, backups), cache (Memorystore Redis 7.2), object_store (versioned private bucket for documents), vector_db (Qdrant on an e2-small VM with a persistent disk, no public IP), container_app (Cloud Run v2; only frontend and gateway take public traffic) and container_job (seed and ingest). `terraform validate` passes (Terraform 1.9.8 in Docker); not applied.
+- **Usage and cost (P47):** each answer carries `usage`: query embeddings and characters (orchestrator), LLM calls and prompt characters, Deepgram seconds and model mode (speech-service), characters sent to TTS (gateway). The eval stores it per row; `scripts/cost_report.py` (`make cost`) writes `COST.md`. Measured: a voice question as asked costs $0.0047 on average (worst $0.013); a full voice loop (speak and listen) averages $0.0056 (₹0.47), about $5.6 per 1,000 questions; TTS is 95% of it. Typed questions cost under $0.0001. Prices checked 2026-12-06 from web sources (several third-party), recorded with sources in the report. Fixed cloud costs are not included.
+- **Final docs (P48):** new project `README.md` (run, architecture diagram, agents, models and why, safety, privacy, escalation, results, cost, CI, infrastructure, assumptions and limits, deliverables); the pack README kept as `DATA_PACK.md`; `.gitignore` now tracks every deliverable doc (`EVALUATION.md` and `COST.md` were ignored before); `HOW_IT_WORKS.md` corrected (intent rules, templates and Qdrant, not Gemini-written answers and Pinecone) and given an M12 section; `make lint` and `make cost`.
+- **Ingest on a fresh start:** `ingest` is no longer a manual profile job; it runs on every `docker compose up`, skips a filled index, and rag-service waits for it.
+- **Fresh-clone test:** copied exactly the files git would commit (`git ls-files -co --exclude-standard`, 316 files, no `.env`) to a temp folder, `cp .env.example .env` (no keys), `docker compose up -d --build --wait`: exit 0 in 59 s (image layers cached); seed and ingest exited 0; every service healthy; 40 farmers, 364 mandi prices, 76 orders, 13 chunks indexed (hash embedder); clock fixed. Keyless eval on it: **full pass 61/80, safety and privacy 29/29, 0 ungrounded, 0 leaks**. The 13 rows lost against the keyed run are all document questions the hash embedding cannot find; they escalate instead of answering wrongly. The 4 rows gained are the speech mishearings, since voice is sent as text. Torn down with its volumes; main stack restarted.
+- **Secrets:** `.env` was never committed; the three provider keys in the local `.env` occur 0 times in `git log --all -p`.
+- **Tests:** full suite with the Postgres tunnel: **368 passed**, 0 skipped. Eval with keys (EVALUATION.md, regenerated): full pass 70/80, unchanged.
+- **Open / handed on:** push to GitHub to see CI run (and optionally add the `GEMINI_API_KEY` secret); Terraform is validated but never applied; the orchestrator is not given `GEMINI_API_KEY` in compose, so intent runs on the word rules (0 LLM calls); M11 items (native-speaker review, recorded voices, Sarvam credit) remain.

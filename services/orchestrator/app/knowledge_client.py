@@ -10,6 +10,9 @@ class KnowledgeClient:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
+        # Usage for the cost report (P47): each search embeds the query once.
+        self.calls = 0
+        self.query_chars = 0
 
     def search(
         self,
@@ -18,6 +21,8 @@ class KnowledgeClient:
         include_superseded: bool = False,
         domain: str | None = None,
     ) -> dict:
+        self.calls += 1
+        self.query_chars += len(query or "")
         body: dict = {"query": query, "include_superseded": include_superseded}
         if k is not None:
             body["k"] = k

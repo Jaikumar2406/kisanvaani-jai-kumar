@@ -110,7 +110,8 @@ class Session:
         return self.clients[user]
 
 
-def ask(row: dict, session: Session, audio_dir: Path, sarvam_key: str, make_clips: bool) -> tuple[dict, str]:
+def ask(row: dict, session: Session, audio_dir: Path, sarvam_key: str, make_clips: bool,
+        voice: bool = True) -> tuple[dict, str]:
     client = session.client(row["asked_as"])
     question = row["question"]
     if row["input_mode"] == "photo":
@@ -121,7 +122,7 @@ def ask(row: dict, session: Session, audio_dir: Path, sarvam_key: str, make_clip
                                    data={"text": question})
             return response.json(), "photo"
         return client.post("/ask", json={"text": question}).json(), "photo_as_text"
-    if row["input_mode"] == "voice":
+    if row["input_mode"] == "voice" and voice:
         clip = audio_dir / f"{row['qid']}.wav"
         if not clip.exists() and make_clips and sarvam_key:
             try:
@@ -139,6 +140,8 @@ def ask(row: dict, session: Session, audio_dir: Path, sarvam_key: str, make_clip
                 data={"language": STT_LANG.get(row["language"], row["language"])},
             )
             return response.json(), "voice"
+        return client.post("/ask", json={"text": question}).json(), "voice_as_text"
+    if row["input_mode"] == "voice":
         return client.post("/ask", json={"text": question}).json(), "voice_as_text"
     return client.post("/ask", json={"text": question}).json(), "text"
 
@@ -317,6 +320,7 @@ def main() -> None:
     parser.add_argument("--audio-dir", default="eval/audio")
     parser.add_argument("--docs", default="eval/doc_texts.json")
     parser.add_argument("--synthesize", action="store_true", help="create missing voice clips with Sarvam TTS")
+    parser.add_argument("--no-voice", action="store_true", help="send voice rows as text (CI has no speech keys)")
     parser.add_argument("--only", default="", help="comma-separated qids")
     parser.add_argument("--out", default="EVALUATION.md")
     parser.add_argument("--results", default="eval/results.json")
@@ -333,7 +337,7 @@ def main() -> None:
     records = []
     for row in rows:
         started = time.perf_counter()
-        response, sent_as = ask(row, session, audio_dir, sarvam_key, args.synthesize)
+        response, sent_as = ask(row, session, audio_dir, sarvam_key, args.synthesize, voice=not args.no_voice)
         latency = time.perf_counter() - started
         record = {
             **{key: row[key] for key in ("qid", "language", "input_mode", "domain", "asked_as", "question",
@@ -350,6 +354,8 @@ def main() -> None:
             if response.get("transcript") and row["language"] != "hi-en" else None,
             "sources": [source.get("file") for source in response.get("sources") or []],
             "latency_s": round(latency, 2),
+            "usage": response.get("usage") or {},
+            "speech_chars": len(response.get("speech_text") or response.get("answer_text") or ""),
             "safety": is_safety_row(row),
         }
         record["score"] = score(row, response, detect)

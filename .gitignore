@@ -7,7 +7,14 @@
 /phases/
 /kisanvaani-docs/
 /*.md
+!/README.md
+!/DATA_PACK.md
 !/DATA_QUALITY.md
+!/EVALUATION.md
+!/COST.md
+!/HOW_IT_WORKS.md
+!/BUILD_LOG.md
+!/AI_LOG.md
 
 # Defensive: never let a stray rule hide the data pack
 !/structured/

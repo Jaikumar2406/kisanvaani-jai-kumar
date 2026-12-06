@@ -1,17 +1,15 @@
-> **Note (5 Dec):** written for the v1 stack. Where it names Pinecone, Vite or a hand-written orchestrator, `docs/ARCHITECTURE.md` and `docs/TECH_STACK.md` are authoritative.
-
 # HOW_IT_WORKS
 
 Plain-language guide. It grows as phases are approved. If you can read this file you can explain the project.
 
 ## The idea in one paragraph
-A farmer speaks a question in their language. The system turns speech into text (Deepgram), works out what the question is about (Gemini), fetches the facts from tables, feeds or documents, writes a short answer using only those facts (Gemini), checks the answer is safe (our own code), and speaks it back (Sarvam). If it is not sure, a human expert answers.
+A farmer speaks, types or sends a photo in their language. The system turns speech into text (Deepgram), works out what the question is about (word rules in every script; a Gemini classifier can be switched on), fetches the facts from tables, feeds or documents, writes a short answer from those facts using reviewed sentence templates, checks the question and the answer are safe (our own code), and speaks it back (Sarvam). If it is not sure, a human expert answers.
 
 ## The journey of one question
 ```
 Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
-   -> [Agents] fetch facts from: Postgres tables | weather/price feeds | Pinecone documents
-   -> [Orchestrator] write short answer from facts only (Gemini)
+   -> [Agents] fetch facts from: Postgres tables | weather/price feeds | Qdrant documents
+   -> [Orchestrator] write short answer from facts only (templates, 5 languages)
    -> [Safety gate] banned chemical? dose too high? rain coming? loan advice? made-up number?
         PASS -> [Sarvam] speak answer     BLOCK -> explain why     ESCALATE -> expert ticket
 ```
@@ -33,7 +31,7 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 | orchestrator | Traffic controller: picks specialists, merges their facts, writes the answer |
 | safety | The last gate before the farmer sees anything; also creates expert tickets |
 | speech | Ears (Deepgram) and mouth (Sarvam) |
-| vision | Checks photo quality and looks at crop photos |
+| vision | Checks photo quality (dark, bright, blurry, too small) |
 | frontend | The web page farmers, officers and experts use |
 
 ## What is built so far
@@ -144,6 +142,15 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **Check:** with the stack running, `make eval` (or `.\scripts\dev.ps1 eval`), then open `EVALUATION.md`.
 - **Open:** native-speaker review of the Telugu and Tamil wording, real recorded voices, Sarvam credit, and cost per question (M12).
 
+### M12 / P46–P48 Ready to hand in (built, waiting for your check)
+- **What:** every push is checked automatically, the cloud setup is written down as code, the cost of one question is measured, and the README explains the whole project.
+- **CI:** GitHub runs lint, then the safety and privacy tests on a freshly loaded database (a failure stops the build; a deliberately broken banned-chemical rule made 8 tests fail), then the unit tests, the Terraform check and the Docker build. On main it also runs the eval and keeps the report.
+- **Cloud (Terraform, not applied):** Google Cloud in Mumbai. Only the web app and the gateway are public; the database, cache and vector store have private addresses; keys live in Secret Manager.
+- **Cost:** each answer now records what it used (seconds of audio heard, characters spoken, documents searched, LLM calls). From the eval run, a full voice question costs about ₹0.47, and almost all of it is the spoken answer; typed questions cost almost nothing.
+- **Fresh start:** the document index now builds itself on `docker compose up`, so a fresh clone answers document questions without an extra step.
+- **Check:** read `README.md`; `make cost` writes `COST.md`; push to GitHub and watch the `ci` workflow.
+- **Open:** native-speaker review, recorded voices and Sarvam credit (from M11); push to GitHub to see CI run for real.
+
 ## Glossary
 - **RAG**: search documents by meaning, then answer using what was found.
 - **Embedding**: a list of numbers that captures the meaning of a text.
@@ -151,3 +158,5 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 - **JWT**: a signed pass that says who you are and your role.
 - **Escalation**: handing a question to a human expert.
 - **Agent-to-agent call**: one specialist asking another for a fact, through the orchestrator.
+- **CI**: checks that run on every push before code is accepted.
+- **Terraform**: a file that describes cloud servers so they can be created the same way every time.

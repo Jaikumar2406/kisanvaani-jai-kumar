@@ -63,4 +63,12 @@ def run(body: RunRequest, authorization: str | None = Header(default=None)) -> d
         "rewrites": 0,
     }
     final = graph.invoke(initial)
-    return final["response"]
+    response = final["response"]
+    # What this answer consumed, for the cost per question (P47).
+    response["usage"] = {
+        "embedding_queries": knowledge_client.calls,
+        "embedding_chars": knowledge_client.query_chars,
+        "llm_calls": intent_llm.calls if intent_llm else 0,
+        "llm_prompt_chars": intent_llm.prompt_chars if intent_llm else 0,
+    }
+    return response

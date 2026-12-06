@@ -146,8 +146,12 @@ async def ask_voice(
     answer = upstream.json()
     answer["transcript"] = stt["text"]
     answer["audio_url"] = None
+    usage = answer.setdefault("usage", {})
+    usage["stt_seconds"] = stt.get("duration_seconds") or 0.0
+    usage["stt_mode"] = stt.get("stt_mode")
 
     answer_text = str(answer.get("speech_text") or answer.get("answer_text") or "")
+    usage["tts_chars"] = len(answer_text)
     if answer_text:
         try:
             tts_response = await _post_speech(

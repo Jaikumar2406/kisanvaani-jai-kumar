@@ -218,6 +218,8 @@ services:
     depends_on:
       qdrant:
         condition: service_started
+      ingest:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - "CMD"
@@ -265,11 +267,14 @@ services:
 
   # One-shot: build the Qdrant index. Run with:
   # docker compose --profile jobs run --rm ingest
+  # One-shot: parse, OCR, chunk and embed the documents into Qdrant. Runs on every
+  # `docker compose up` and skips the work when the index is already filled, so
+  # a fresh clone starts with the knowledge base loaded. Rebuild with
+  # `docker compose run --rm ingest python -m app.ingest --force`.
   ingest:
     build:
       context: ./services/rag-service
-    profiles: ["jobs"]
-    command: ["python", "-m", "app.ingest", "--force"]
+    command: ["python", "-m", "app.ingest"]
     environment:
       FIXED_NOW: ${FIXED_NOW:-2026-12-01T21:30:00+05:30}
       QDRANT_URL: http://qdrant:6333

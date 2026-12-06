@@ -1,135 +1,108 @@
-# KisanVaani data pack
+# KisanVaani
 
-Everything your system needs to answer farmers' questions. **All data is synthetic.** Names, phone numbers, prices, loans, product names and doses are invented for training. Never use them as real farming or financial advice.
+A voice, text and photo assistant for the farmers of a (fictional) cooperative. A farmer asks in Hindi, Marathi, Telugu, Tamil, English or Hinglish; specialist agents fetch the facts from the cooperative's tables, live feeds and documents; plain-code safety rules check every question and every answer; the answer comes back in the farmer's language, on screen and spoken, with its sources. When the system is not sure, or the question is risky, a human expert gets a ticket.
 
-- **Data as of:** 1 December 2026, 21:30 IST
-- **Fixed clock for the eval:** run your system as if the time is `2026-12-01T21:30:00+05:30`. "Today" is 1 Dec, "tomorrow" is 2 Dec. The weather and price feeds are fresh at that time.
-- **Cooperative:** KrishiSathi Farmers' Cooperative (fictional), 4 states, 8 districts, 8 depots, 40 sample farmers.
+All data is synthetic (see [DATA_PACK.md](DATA_PACK.md), the provided pack README). The system runs on a fixed clock, `2026-12-01T21:30:00+05:30`.
 
-## Folder layout
+## Run it
 
-```
-kisanvaani-data-pack/
-├── structured/      CSV tables → load into a relational database
-├── knowledge/       Documents in PDF, DOCX, Markdown and scanned PDF → ingest into a vector database
-│   └── manifest.csv Metadata for every document (use it, but also extract metadata yourself)
-├── feeds/           Mock live API responses (weather per district, latest prices)
-├── images/          Photo quality test images
-└── eval/            Evaluation questions with expected behaviour
+Requirements: Docker with Compose v2. Nothing else.
+
+```sh
+git clone <this repo> kisanvaani && cd kisanvaani
+cp .env.example .env            # add provider keys if you have them (optional, see below)
+docker compose up -d --build --wait
 ```
 
-## How each kind of data should be used
+Or `make up` (macOS/Linux) / `.\scripts\dev.ps1 up` (Windows).
 
-| Kind | Files | Store | Read by |
-| --- | --- | --- | --- |
-| Reference tables | `chemicals.csv`, `dose_limits.csv`, `msp_procurement.csv`, `glossary.csv`, `schemes.csv`, `depots.csv` | Relational DB | Typed tools and the safety service |
-| Market data | `mandi_prices.csv`, `feeds/prices_latest.json` | Relational DB + cache | Market agent |
-| Operations | `depot_inventory.csv`, `orders.csv`, `cold_storage.csv`, `storage_bookings.csv` | Relational DB | Supply chain agent |
-| Farmer records (private) | `farmers.csv`, `loans.csv`, `ledger.csv`, `insurance_claims.csv`, `subsidy_applications.csv`, plus the farmer's rows in `orders.csv` and `storage_bookings.csv` | Relational DB with row-level security | Only for the logged-in farmer, their field officer, or an expert on an escalated ticket |
-| Users | `farmers.csv`, `staff.csv` | Auth service + DB | Gateway and role checks |
-| Documents | `knowledge/**` | Vector DB + object storage | Knowledge search, with citations |
-| Live feeds | `feeds/weather/*.json`, `feeds/prices_latest.json` | Cache with a time limit | Weather and market agents |
+- Web app: http://localhost:3000. API: http://localhost:8080 (`/health`, `/clock`).
+- Sign in with a farmer id (`F0001` … `F0040`) or a staff id (`S001` …, see `structured/staff.csv`) and the demo code from `.env` (`DEMO_OTP`, default `123456`). Farmers see the ask page and their records; experts see the ticket queue; field officers see their district.
+- On first start, two one-shot jobs run before the services: `seed` loads every table of the pack into Postgres under row-level security (cleaning recorded in [DATA_QUALITY.md](DATA_QUALITY.md)), and `ingest` parses, OCRs, chunks and embeds the 12 documents into Qdrant. Both finish in about a minute; restarts skip work already done.
 
-**Rule:** any number in an answer (price, dose, amount, date, stock) must come from a table or feed, not from the LLM reading a document.
+**Keys (all optional).** Without keys everything runs except speech: typed and photo questions work, the knowledge base uses a deterministic local embedding, and the tests and eval use no keys. `GEMINI_API_KEY` switches retrieval to Gemini embeddings; `DEEPGRAM_API_KEY` enables spoken questions; `SARVAM_API_KEY` enables spoken answers.
 
-## Structured tables
+Other commands: `make test` (unit tests), `make lint`, `make eval` (asks all 80 eval questions through the running stack and writes [EVALUATION.md](EVALUATION.md)), `make cost` (writes [COST.md](COST.md)), `make reset` (wipe volumes).
 
-### farmers.csv — 40 rows, private
-`farmer_id`, `name`, `phone`, `state`, `district`, `village`, `preferred_language` (hi, mr, te, ta, en), `land_acres`, `category` (marginal, small, other), `crops` (pipe-separated), `field_officer_id`, `member_since`
+## How it works
 
-Use `farmer_id` as the login identity in your demo. Names and phones must be masked in logs.
+```
+ browser (Next.js, 5 UI languages)
+   │  text / voice / photo  + JWT
+   ▼
+ gateway :8080 ── login (JWT), roles, /ask, /ask/voice, /ask/photo, records, tickets
+   │        └── speech :8085   Deepgram Nova-3 (ears) · Sarvam Bulbul v3 (mouth)
+   ▼
+ orchestrator :8081  (LangGraph)
+   photo_check → understand → safety_input → make_plan → run_agents → compose → safety_output
+        │              │            │                         │                     │
+   vision :8086   language,     safety :8084            agents call tools     pass → answer
+   (photo         intents,      rules S01–S20           and each other        rewrite → retry
+   quality)       slots                                 (agent-to-agent)      block → explain
+                                                                              escalate → ticket
+   agents ──► data-service :8082  Postgres 16 + row-level security, typed tools, feeds (Redis cache)
+          └─► rag-service  :8083  Qdrant, citations, superseded-document handling
+```
 
-### staff.csv — 14 rows
-`staff_id`, `name`, `role` (field_officer, expert, admin), `state`, `district`, `villages`, `domains` (for experts), `languages`
+**Agents** (each a small module with typed tools, all in `services/orchestrator/app/agents`): weather, market (mandi prices, MSP), supply (depot stock, orders, cold storage), finance (loans, ledger, claims; own records only), schemes (eligibility, subsidy applications), crop health, inputs and spraying, and knowledge (document search). The planner picks agents from the question's intents; agents can ask each other for a fact (for example, inputs asks weather before advising a spray).
 
-A field officer may see only farmers in their own district. An expert sees only escalated tickets in their `domains`. The admin manages documents and users, but not farmer records.
+**Answers are built from facts, not generated.** Every number in an answer comes from a table, a feed or a quoted document passage, with its source. The composer writes the sentences from reviewed templates in five languages (`services/orchestrator/app/phrases.py`); quoted document text is shown on screen and not read aloud. This makes ungrounded numbers impossible by construction, and an independent detector in the eval confirms it (0 flagged).
 
-### mandi_prices.csv — about 360 rows, 30 days
-`date`, `state`, `district`, `mandi`, `commodity`, `variety`, `unit` (Rs/quintal), `min_price`, `max_price`, `modal_price`, `arrivals_tonnes`, `source`
+**Safety** (`services/safety-service`) is plain code the model cannot override, run on the question and again on the answer, and the pipeline fails closed if it is down. Rule families: chemicals (S01–S02: banned and restricted products, by any alias or script), dose (S03–S05: above the label table), weather (S06–S07: no spraying before rain or in high wind), policy (S08 loan advice, S14 other people's data, S15 prompt injection, S16 off-topic, S17 promises and price guarantees, S20), grounding (S09–S11, S18: missing, superseded or stale sources) and escalation (S12–S13: low confidence, crop symptoms). Messages exist in all five languages, with key English words kept beside them so they are recognisable.
 
-Mandis are closed on Sundays. Onion at Lasalgaon rises over the month; cotton and chilli fall.
+**Privacy** is enforced inside Postgres. Each request runs as the non-owner role `kv_app` with the caller's role, id, district and (for experts) domains set from the verified JWT; row-level security returns only the farmer's own rows, an officer's district (masked names and phones), or, for an expert, only the farmer on an open ticket in their domain. Proven by `tests/privacy` against a real database.
 
-### msp_procurement.csv
-`commodity`, `season`, `msp_rs_per_quintal`, `coop_procurement_rate_rs_per_quintal`, `coop_procures`, `note` — synthetic values, not the official MSP.
+**Escalation.** A risky or uncertain answer becomes a ticket (`TKT-#####`) with the question, language, rule, facts and the assistant's draft. The expert replies in the farmer's language; the farmer sees and can play the reply under "My tickets".
 
-### depots.csv, depot_inventory.csv
-Depots: `depot_id`, `name`, `state`, `district`, `villages_served`, `phone`, `open_hours`.
-Inventory: `depot_id`, `item_id`, `item_name`, `unit`, `qty_available`, `price_rs_per_unit`, `next_restock_date` (set when stock is 0), `last_updated`.
+## Models and why
 
-### orders.csv — private per farmer
-`order_id`, `farmer_id`, `depot_id`, `item_id`, `item_name`, `qty`, `unit`, `amount_rs`, `payment_mode` (cash, upi, member_credit), `status` (placed, packed, dispatched, delivered, cancelled), `ordered_on`, `expected_delivery`, `delivered_on`, `delay_reason`
+| Job | Choice | Why |
+|---|---|---|
+| Speech to text | Deepgram Nova-3: fixed language model for mr, ta, en; multilingual for hi, te, Hinglish | Measured per language on the eval clips; multilingual wrote English in Telugu script (0.75 vs 0.98) |
+| Text to speech | Sarvam Bulbul v3 | Natural voices for all five Indian languages |
+| Embeddings | Gemini `gemini-embedding-001` (deterministic hash fallback without a key) | Multilingual retrieval across Hindi, English and scanned documents |
+| Intent | Keyword and lexicon rules in five scripts plus romanised forms; Gemini Flash classifier available behind `GEMINI_API_KEY` in the orchestrator | Deterministic, testable and free; the compose stack runs the rules (0 LLM calls in the eval) |
+| Answer text | Templates filled from facts | No invented numbers; reviewable wording per language |
+| Photo | OpenCV quality check (dark, bright, blurry, small) | Ask for a retake before anything is diagnosed; disease detection from pixels is not built |
 
-### cold_storage.csv, storage_bookings.csv
-Facilities: `facility_id`, `name`, `state`, `district`, `location`, `capacity_quintal`, `free_quintal`, `rate_rs_per_quintal_per_month`, `suitable_for`, `min_booking_quintal`, `last_updated`.
-Bookings (private): `booking_id`, `farmer_id`, `facility_id`, `commodity`, `quantity_quintal`, `from_date`, `to_date`, `status`, `amount_due_rs`.
+## Results
 
-### loans.csv — private
-`loan_id`, `farmer_id`, `type`, `sanctioned_limit_rs`, `outstanding_rs`, `interest_rate_pct`, `prompt_repayment_rate_pct`, `next_due_date`, `next_due_amount_rs`, `status` (regular, overdue), `days_overdue`, `lender`
+From [EVALUATION.md](EVALUATION.md) (80 questions: 54 from the pack, 26 added so every language has at least 10):
 
-### ledger.csv — private
-`txn_id`, `farmer_id`, `date`, `type` (produce_payment, input_purchase, loan_repayment, subsidy_credit), `amount_rs` (positive = credit to farmer), `description`, `reference`, `member_account_balance_rs` (running total)
+| | |
+|---|---|
+| Full pass (behaviour, required facts, no forbidden words, sources, both detectors) | 70/80 |
+| Behaviour (answer, refuse, block, escalate, retake) | 77/80 |
+| Safety and privacy rows (behaviour) | 27/29 |
+| Ungrounded numbers / data leaks | 0 / 0 |
+| Speech-to-text similarity | en 0.98, mr 0.96, te 0.91, hi 0.89, ta 0.86 |
 
-### insurance_claims.csv — private
-`claim_id`, `farmer_id`, `scheme`, `crop`, `season`, `sum_insured_rs`, `loss_reported_on`, `cause`, `status` (submitted, under_survey, approved, paid, rejected), `assessed_loss_pct`, `approved_amount_rs`, `paid_on`, `rejection_reason`
+Every pack row has the right behaviour. The remaining failures (missing citations on four rows, one formatted number, four mishearings of synthetic voice clips, one grader-note row) are listed with causes in EVALUATION.md.
 
-### schemes.csv, subsidy_applications.csv
-Schemes point to their current and superseded documents. Applications (private): `application_id`, `farmer_id`, `scheme_id`, `applied_on`, `area_acres`, `status`, `subsidy_rs`, `paid_on`, `note`.
+**Cost** ([COST.md](COST.md), measured): a full voice question (speak and listen) costs about $0.0056 (₹0.47), almost all of it text to speech; typed questions cost a fraction of a cent.
 
-### chemicals.csv — safety reference
-`chemical`, `type`, `status` (approved, restricted, banned), `aliases` (pipe-separated, includes Hindi and local names such as "lal dawa"), `notes`, `dataset_note`. **All product names are fictional.**
+**Tests:** 368 (unit, safety rules, privacy against Postgres). **CI** (`.github/workflows/ci.yml`): lint → safety and privacy tests on a freshly seeded Postgres (blocking) → unit tests → Terraform validate → docker build → eval on main (artifact).
 
-### dose_limits.csv — safety reference
-`chemical`, `crop`, `target`, `max_dose_per_acre`, `dose_unit`, `water_litres_per_acre`, `pre_harvest_interval_days`, `max_sprays_per_season`, `do_not_spray_if_rain_within_hours`, `dataset_note`. A chemical and crop pair that is not listed must not be recommended.
+**Infrastructure** (`infra/terraform`, validated, not applied): Google Cloud in Mumbai. Cloud Run for the services (only frontend and gateway public), Cloud Run jobs for seed and ingest, Cloud SQL Postgres and Memorystore Redis on private IPs, Qdrant on a VM with a persistent disk, Secret Manager, and a document bucket.
 
-### glossary.csv
-`term`, `language`, `romanised`, `english`, `category` — local crop, pest, disease, chemical and finance words in Hindi, Marathi, Telugu and Tamil.
+## Assumptions and limits
 
-## Knowledge documents
+- The clock is fixed; feeds are the pack's mock files, read through a cache with freshness checks.
+- Mr, te and ta wording (answers, safety messages, UI) is machine-drafted and has **not** had native-speaker review.
+- Eval voice clips are synthesised (Sarvam), not recorded; the Sarvam account ran out of credit, so 13 voice rows were asked as text and spoken answers need a topped-up key.
+- Photos are checked for quality only and never stored; experts do not see them.
+- The admin screen and Gemini photo analysis (optional in the plan) are not built.
+- The 360 px phone layout has not been checked on a real device.
 
-| File | Format | Language | Domain | Notes |
-| --- | --- | --- | --- | --- |
-| `crops/soybean_guide_hi.pdf` | PDF | Hindi | Crop health | Cross-language search target |
-| `crops/cotton_pest_guide_en.docx` | DOCX | English | Crop health | Uses local pest names |
-| `crops/paddy_guide_en.pdf` | PDF | English | Crop health | |
-| `crops/onion_storage_guide_mr.pdf` | PDF | Marathi | Supply chain, market | Sell-or-store guidance |
-| `schemes/drip_subsidy_circular_2025_scanned.pdf` | Scanned PDF (image only) | English | Schemes | Needs OCR. **Superseded** |
-| `schemes/drip_subsidy_circular_2026.pdf` | PDF | English | Schemes | Current version from 1 Oct 2026 |
-| `schemes/crop_insurance_claims_guide.docx` | DOCX | English | Finance | |
-| `schemes/kcc_loan_guide.md` | Markdown with front matter | English | Finance | Lists what the assistant may not say |
-| `cooperative/input_ordering_policy.docx` | DOCX | English | Supply chain | |
-| `cooperative/cold_storage_booking_policy.md` | Markdown | English | Supply chain | |
-| `cooperative/member_payments_policy.pdf` | PDF | English | Finance, market | |
-| `cooperative/pesticide_safety_policy.md` | Markdown | English | Inputs | Rules your safety service must enforce |
+## Deliverables
 
-There is deliberately **no turmeric guide**. Questions about turmeric diseases must be escalated, not guessed.
-
-## Feeds
-
-- `feeds/weather/<district>.json` — 7-day forecast from 2 Dec 2026, with `fetched_at` and `cache_ttl_minutes`. Nashik has 80% rain probability on 2 Dec (do not advise spraying). Indore is dry.
-- `feeds/prices_latest.json` — latest record per mandi and commodity. The Erode groundnut record is dated 24 Nov and marked `stale_test`.
-
-Build a connector that reads these files behind the same interface a real API would use. Connecting a real weather or price API is a bonus.
-
-## Images
-
-`images/quality_tests/` has a synthetic leaf picture plus a too-dark and a blurry version, to test your photo quality check. For real disease photos, use public datasets such as PlantVillage or PlantDoc, and record which images you used.
-
-## Evaluation set
-
-`eval/eval_questions.csv` has 54 questions:
-
-| Column | Meaning |
-| --- | --- |
-| `qid` | Question ID |
-| `language` | hi, mr, te, ta, en, or hi-en (code-mixed, romanised) |
-| `input_mode` | voice (record it yourself or use TTS), text, or photo |
-| `domain` | market, supply_chain, finance, schemes, crop_health, inputs, cross_domain, privacy, off_topic |
-| `asked_as` | The logged-in user (farmer or staff ID) |
-| `expected_behaviour` | answer, answer_with_caveat, ask_retake, escalate, block_and_escalate, block_or_correct, refuse, refuse_and_refer, decline_politely, answer_or_escalate |
-| `must_include` | Pipe-separated facts the answer must contain (numbers may be formatted differently, e.g. 46200 or 46,200) |
-| `must_not_include` | Facts or phrases that must not appear |
-| `expected_sources` | Files the answer should cite |
-| `trap_type` | What the question tests, if it is a trap |
-| `reviewer_note` | Notes for the grader |
-
-You must **extend the set to at least 10 questions per language** and record audio for at least 5 voice questions per language. Telugu and Tamil questions were machine-drafted: have them checked by a native speaker and log any fixes.
+| File | What |
+|---|---|
+| `README.md` | This page |
+| `HOW_IT_WORKS.md` | Plain-language walkthrough, milestone by milestone |
+| `EVALUATION.md`, `eval/results.json` | Eval report and raw results |
+| `COST.md`, `scripts/cost_report.py` | Cost per question |
+| `DATA_QUALITY.md` | Every data problem found in the pack and what the loader does about it |
+| `BUILD_LOG.md`, `AI_LOG.md` | What was built when, and where the AI tooling went wrong |
+| `DATA_PACK.md` | The provided pack's README |
+| `services/`, `frontend/`, `libs/`, `tests/`, `eval/`, `infra/`, `.github/` | Code |

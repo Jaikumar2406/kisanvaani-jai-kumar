@@ -73,6 +73,8 @@ def test_stt_parses_hindi_transcript():
         "language": "hi",
         "confidence": 0.94,
         "code_mixed": True,
+        "duration_seconds": 0.0,
+        "stt_mode": "multi",
     }
 
 

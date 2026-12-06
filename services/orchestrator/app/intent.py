@@ -376,12 +376,16 @@ class GeminiClient:
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
+        self.calls = 0
+        self.prompt_chars = 0
 
     def complete(self, prompt: str) -> str:
         url = (
             "https://generativelanguage.googleapis.com/v1beta/"
             f"models/{self.model}:generateContent"
         )
+        self.calls += 1
+        self.prompt_chars += len(prompt)
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},

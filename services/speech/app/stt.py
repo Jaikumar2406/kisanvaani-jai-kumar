@@ -55,6 +55,9 @@ def parse_response(payload: dict, requested: str, min_confidence: float) -> dict
         "language": language,
         "confidence": round(confidence, 4),
         "code_mixed": bool(code_mixed),
+        # Billed audio length and model mode (multilingual is priced higher), for P47.
+        "duration_seconds": round(float((payload.get("metadata") or {}).get("duration") or 0.0), 2),
+        "stt_mode": requested,
     }
 
 
