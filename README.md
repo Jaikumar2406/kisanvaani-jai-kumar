@@ -4,6 +4,8 @@ A voice, text and photo assistant for the farmers of a (fictional) cooperative. 
 
 All data is synthetic (see [DATA_PACK.md](DATA_PACK.md), the provided pack README). The system runs on a fixed clock, `2026-12-01T21:30:00+05:30`.
 
+**Demo video:** [watch on Google Drive](https://drive.google.com/file/d/1gO1sMuohDPepd64vqODXDcNmpEsQMRY1/view?usp=drive_link) (about 5 minutes: the problem, the architecture, then the farmer, expert, field officer and admin screens).
+
 ## Run it
 
 Requirements: Docker with Compose v2. Nothing else.
@@ -103,6 +105,7 @@ Every pack row has the right behaviour. The remaining failures (missing citation
 | File | What |
 |---|---|
 | `README.md` | This page |
+| [Demo video](https://drive.google.com/file/d/1gO1sMuohDPepd64vqODXDcNmpEsQMRY1/view?usp=drive_link) | About 5-minute walkthrough on Google Drive |
 | `HOW_IT_WORKS.md` | Plain-language walkthrough, milestone by milestone |
 | `EVALUATION.md`, `eval/results.json` | Eval report and raw results |
 | `COST.md`, `scripts/cost_report.py` | Cost per question |
