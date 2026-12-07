@@ -94,7 +94,7 @@ Every pack row has the right behaviour. The remaining failures (missing citation
 - Mr, te and ta wording (answers, safety messages, UI) is machine-drafted and has **not** had native-speaker review.
 - Eval voice clips (49, every voice row) are synthesised with Sarvam, not recorded by farmers.
 - Photos are never stored; experts see the photo's description (the closed-list diagnosis) in the ticket question, not the photo. The diagnosis was tested on three public-domain photos, not on farmers' phone photos.
-- The landing page's images and fly-in video are hotlinked from the URLs in its design brief; without internet the landing shows its text on a plain background, and the app itself is unaffected.
+- The landing page's images are hotlinked from the URLs in its design brief; without internet the landing shows its text on a plain background, and the app itself is unaffected. Its fly-in video is served from `frontend/public/landing/flyin.mp4`: the design's 14 MB original re-encoded to 3.1 MB with every frame a keyframe, so scrolling seeks straight to the frame for the scroll position.
 - Every screen (login, ask, records, expert queue and ticket, officer) was checked in headless Chrome at phone size (360 x 800, touch) and desktop size (1280 x 800): no sideways scrolling, text at least 13 px. It has not been tried on a physical low-end phone.
 
 ## Deliverables

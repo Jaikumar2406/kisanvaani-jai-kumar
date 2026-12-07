@@ -1,9 +1,8 @@
 "use client";
 
 // Landing page: a pinned scroll story over a fly-in video (hero, vision,
-// how answers are built, safety gate), then the solutions panel. The video is
-// played once on load while each frame is cached as a JPEG, and the canvas then
-// draws the cached frame for the scroll position, so scrubbing never seeks.
+// how answers are built, safety gate), then the solutions panel. The scroll
+// position picks a video frame; the video seeks to it and the canvas draws it.
 // The numbers shown come from the data pack and EVALUATION.md.
 
 import Link from "next/link";
@@ -11,8 +10,9 @@ import { Fragment, useEffect, useRef } from "react";
 
 import "./landing.css";
 
-const VIDEO =
-  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261106_025717_906b686d-9a9a-4dea-bab4-ae2454f8390e.mp4";
+// Served from public/: the design's 14 MB 1080p original re-encoded for scrubbing:
+// 1600x900, 24 fps, every frame a keyframe (H.264 CRF 30, -g 1), no audio, 3.1 MB.
+const VIDEO = "/landing/flyin.mp4";
 const proxy = (file: string, width: number, quality: number) =>
   `https://images.higgs.ai/?default=1&output=webp&url=${encodeURIComponent(
     `https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/${file}`,
@@ -144,144 +144,56 @@ export default function Landing() {
     const sparkLength = spark.getTotalLength();
     spark.style.strokeDasharray = String(sparkLength);
 
-    // --- frame cache ---------------------------------------------------------
+    // --- scrubbing -------------------------------------------------------------
+    // Every frame of the video is a keyframe, so a seek decodes just that frame.
+    // One seek is in flight at a time and always goes to the latest target; the
+    // canvas is painted from the video when it lands. Nothing is re-encoded on the
+    // main thread (caching frames as JPEGs blocked it ~70 ms per frame).
     let NF = 0;
-    let frames: (Blob | undefined)[] = [];
     let want = 0;
     let shown = -1;
-    let busy = false;
+    let at = -1; // frame the video element holds
+    let target = -1; // frame being seeked to
     let alive = true;
-    const grab = document.createElement("canvas");
-    grab.width = 1600;
-    grab.height = 900;
-    const grabCtx = grab.getContext("2d");
 
-    const nearest = (target: number) => {
-      if (frames[target]) return target;
-      for (let k = 1; k < NF; k += 1) {
-        if (frames[target - k]) return target - k;
-        if (frames[target + k]) return target + k;
-      }
-      return -1;
-    };
-
-    // A few decoded frames near the current one, so scrubbing back and forth never decodes twice.
-    const decoded = new Map<number, ImageBitmap>();
-    const decoding = new Map<number, Promise<ImageBitmap | null>>();
-    const KEEP = 18;
-    let direction = 1;
-
-    function decode(index: number): Promise<ImageBitmap | null> {
-      const ready = decoded.get(index);
-      if (ready) return Promise.resolve(ready);
-      const pending = decoding.get(index);
-      if (pending) return pending;
-      const blob = frames[index];
-      if (!blob) return Promise.resolve(null);
-      const job = createImageBitmap(blob)
-        .then((bitmap) => {
-          decoding.delete(index);
-          if (!alive) {
-            bitmap.close();
-            return null;
-          }
-          decoded.set(index, bitmap);
-          // Keep the frames nearest the current one.
-          if (decoded.size > KEEP) {
-            const far = [...decoded.keys()].sort((a, b) => Math.abs(b - want) - Math.abs(a - want))[0];
-            decoded.get(far)?.close();
-            decoded.delete(far);
-          }
-          return bitmap;
-        })
-        .catch(() => {
-          decoding.delete(index);
-          return null;
-        });
-      decoding.set(index, job);
-      return job;
-    }
-
-    function paint(index: number, bitmap: ImageBitmap) {
-      if (!ctx) return;
-      // Cover-fit; scaling at draw time is cheap on the GPU, resizing at decode is not.
-      const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
-      const w = bitmap.width * scale;
-      const h = bitmap.height * scale;
-      ctx.drawImage(bitmap, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    function paint(index: number) {
+      if (!ctx || !video.videoWidth) return;
+      // Cover-fit; scaling at draw time is cheap on the GPU.
+      const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+      const w = video.videoWidth * scale;
+      const h = video.videoHeight * scale;
+      ctx.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
       shown = index;
     }
 
-    async function drawWant() {
-      if (!ctx) return;
-      const index = nearest(want);
-      if (index < 0 || index === shown) return;
-      const ready = decoded.get(index);
-      if (ready) {
-        paint(index, ready);
-      } else if (!busy) {
-        busy = true;
-        const bitmap = await decode(index);
-        busy = false;
-        if (bitmap && alive && nearest(want) === index) paint(index, bitmap);
-        if (alive && nearest(want) !== shown) drawWant();
+    function drawWant() {
+      if (!NF || target >= 0) return;
+      if (want === at) {
+        if (shown !== at) paint(at);
+        return;
       }
-      // Decode the next frame in the scroll direction while idle (one at a time).
-      const ahead = index + direction;
-      if (!busy && decoding.size === 0 && ahead >= 0 && ahead < NF && frames[ahead] && !decoded.has(ahead)) decode(ahead);
+      target = want;
+      video.currentTime = Math.min((want + 0.25) / FPS, video.duration - 0.01);
     }
 
-    function store(index: number, quality: number) {
-      if (!grabCtx || frames[index]) return;
-      grabCtx.drawImage(video, 0, 0, 1600, 900);
-      grab.toBlob(
-        (blob) => {
-          if (!blob || frames[index]) return;
-          frames[index] = blob;
-          if (index === 0 || nearest(want) === index) drawWant();
-        },
-        "image/jpeg",
-        quality,
-      );
+    function onSeeked() {
+      if (!alive || target < 0) return;
+      at = target;
+      target = -1;
+      paint(at);
+      if (want !== at) drawWant();
     }
+    video.addEventListener("seeked", onSeeked);
 
-    function startCaching() {
+    function onLoaded() {
       if (NF) return;
       NF = Math.max(2, Math.round(video.duration * FPS));
-      frames = new Array(NF);
-      // Frame 0 first: playback callbacks can skip it, and the hero hand-off needs it.
-      store(0, 0.9);
-      if ("requestVideoFrameCallback" in video) {
-        const onFrame = (_now: number, meta: { mediaTime: number }) => {
-          const index = Math.min(NF - 1, Math.round(meta.mediaTime * FPS));
-          if (index > 0) store(index, 0.86);
-          if (alive && !video.ended) video.requestVideoFrameCallback(onFrame);
-        };
-        video.requestVideoFrameCallback(onFrame);
-        video.play().catch(seekThrough);
-      } else {
-        seekThrough();
-      }
+      at = 0;
+      paint(0);
+      drawWant();
     }
-
-    // Fallback without requestVideoFrameCallback: step through every frame.
-    function seekThrough() {
-      let index = 0;
-      const next = () => {
-        if (!alive || index >= NF) return;
-        video.currentTime = Math.min(index / FPS, video.duration - 0.01);
-      };
-      video.addEventListener("seeked", function onSeeked() {
-        store(index, 0.86);
-        index += 1;
-        if (index >= NF) video.removeEventListener("seeked", onSeeked);
-        else next();
-      });
-      next();
-    }
-
-    if (video.readyState >= 2) startCaching();
-    else video.addEventListener("loadeddata", startCaching, { once: true });
+    if (video.readyState >= 2) onLoaded();
+    else video.addEventListener("loadeddata", onLoaded, { once: true });
 
     // --- sizes and hero placement --------------------------------------------
     function sizeCanvas() {
@@ -426,7 +338,6 @@ export default function Landing() {
       const still =
         Math.abs(sp - lastSp) < 0.00002 && Math.abs(sx - lastSx) < 0.0002 && Math.abs(sy - lastSy) < 0.0002;
       if (still && shown === lastShown && !dirty) return;
-      if (sp !== lastSp) direction = sp >= lastSp ? 1 : -1;
       lastSp = sp;
       lastSx = sx;
       lastSy = sy;
@@ -572,9 +483,8 @@ export default function Landing() {
         item.removeEventListener("pointermove", tilt);
         item.removeEventListener("pointerleave", untilt);
       });
-      video.pause();
-      decoded.forEach((bitmap) => bitmap.close());
-      decoded.clear();
+      video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("loadeddata", onLoaded);
     };
   }, []);
 
