@@ -54,8 +54,29 @@ QUOTE = re.compile(r"«[^»]*»")
 CITATION = re.compile(r"\s*\[[^\]]*\]")
 
 
+# Every pack document carries a dataset disclaimer ("Synthetic training document.
+# Not a real government circular."). It is a note about the data, not advice for
+# the farmer, and it used to fill the start of every quoted answer.
+BOILERPLATE = [
+    re.compile(r"\*?\s*_?\s*synthetic training document[^.]*\.(?:\s*[^.*_]*?(?:not (?:a )?real|not official|fictional)[^.*_]*\.)*\s*_?\*?",
+               re.IGNORECASE),
+    re.compile(r"(?:product names and doses|interest rates and rules)[^.]*(?:fictional|not official)[^.]*\.",
+               re.IGNORECASE),
+    re.compile(r"not a real (?:government )?circular\.", re.IGNORECASE),
+    # Hindi and Marathi guides: "... काल्पनिक (synthetic) दस्तावेज़ है। ... असली खेती की सलाह नहीं हैं।"
+    re.compile(r"(?:यह|हा)\s+प्रशिक्षण[^।.]*काल्पनिक\s*\(synthetic\)[^।.]*[।.]\s*(?:[^।.]*(?:सलाह नहीं|सल्ला नाहीत)[^।.]*[।.])?"),
+]
+
+
+def strip_boilerplate(text: str) -> str:
+    text = " ".join(text.split())  # PDF text breaks lines inside sentences
+    for pattern in BOILERPLATE:
+        text = pattern.sub(" ", text)
+    return text
+
+
 def _excerpt(text: str, limit: int = 650) -> str:
-    cleaned = " ".join(str(text or "").split())
+    cleaned = " ".join(strip_boilerplate(str(text or "")).split())
     if len(cleaned) > limit:
         cleaned = cleaned[:limit].rsplit(" ", 1)[0] + "..."
     return f"«{cleaned}»"
