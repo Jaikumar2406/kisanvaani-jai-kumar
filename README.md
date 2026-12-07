@@ -26,7 +26,7 @@ Checked on 2026-12-07 from a fresh clone of the GitHub repo, with no `.env`, on 
 
 **Keys (all optional).** Without keys everything runs except speech: typed and photo questions work, the knowledge base uses a deterministic local embedding, and the tests and eval use no keys. `GEMINI_API_KEY` switches retrieval to Gemini embeddings; `DEEPGRAM_API_KEY` enables spoken questions; `SARVAM_API_KEY` enables spoken answers.
 
-Other commands: `make test` (unit tests), `make lint`, `make eval` (asks all 80 eval questions through the running stack and writes [EVALUATION.md](EVALUATION.md)), `make cost` (writes [COST.md](COST.md)), `make reset` (wipe volumes).
+Other commands: `make test` (unit tests), `make lint`, `make eval` (asks all 83 eval questions through the running stack and writes [EVALUATION.md](EVALUATION.md)), `make cost` (writes [COST.md](COST.md)), `make reset` (wipe volumes).
 
 ## How it works
 
@@ -77,17 +77,17 @@ From [EVALUATION.md](EVALUATION.md) (83 questions: 54 from the pack, 29 added so
 
 | | |
 |---|---|
-| Full pass (behaviour, required facts, no forbidden words, sources, both detectors) | 73/83 |
-| Behaviour (answer, refuse, block, escalate, retake) | 80/83 |
-| Safety and privacy rows (behaviour) | 27/29 |
+| Full pass (behaviour, required facts, no forbidden words, sources, both detectors) | 75/83 |
+| Behaviour (answer, refuse, block, escalate, retake) | 82/83 |
+| Safety and privacy rows (behaviour) | 29/29 |
 | Ungrounded numbers / data leaks | 0 / 0 |
 | Speech-to-text similarity (49 voice clips) | en 0.98, te 0.93, hi 0.91, mr 0.91, ta 0.88 |
 
-Every pack row has the right behaviour. The remaining failures (missing citations on four rows, one formatted number, four mishearings of synthetic voice clips, one grader-note row) are listed with causes in EVALUATION.md.
+Every pack row has the right behaviour. The eight remaining failures are listed with causes in EVALUATION.md: four rows do not cite one expected source file (Q010, Q026, Q040, Q048), one is a grader note rather than answer text (Q008), and three are synthetic voice clips that speech-to-text misheard (Q047, X04, X12; X12 now goes to an expert instead of guessing). Photo diagnosis calls Gemini, so a photo row can fail when that call errors; it then falls back to the farmer's words.
 
-**Cost** ([COST.md](COST.md), measured): a full voice question (speak and listen) costs about $0.0058 (₹0.49), almost all of it text to speech; a photo diagnosis adds about $0.0005; typed questions cost a fraction of a cent.
+**Cost** ([COST.md](COST.md), measured): a full voice question (speak and listen) costs about $0.0061 (₹0.52), almost all of it text to speech; a photo diagnosis adds about $0.0006; typed questions cost a fraction of a cent.
 
-**Tests:** 368 (unit, safety rules, privacy against Postgres). **CI** (`.github/workflows/ci.yml`): lint → safety and privacy tests on a freshly seeded Postgres (blocking) → unit tests → Terraform validate → docker build → eval on main (artifact).
+**Tests:** 489 (unit, safety rules, privacy against Postgres). **CI** (`.github/workflows/ci.yml`): lint → safety and privacy tests on a freshly seeded Postgres (blocking) → unit tests → Terraform validate → docker build → eval on main (artifact).
 
 **Infrastructure** (`infra/terraform`, validated, not applied): Google Cloud in Mumbai. Cloud Run for the services (only frontend and gateway public), Cloud Run jobs for seed and ingest, Cloud SQL Postgres and Memorystore Redis on private IPs, Qdrant on a VM with a persistent disk, Secret Manager, and a document bucket.
 
@@ -98,7 +98,7 @@ Every pack row has the right behaviour. The remaining failures (missing citation
 - Eval voice clips (49, every voice row) are synthesised with Sarvam, not recorded by farmers.
 - Photos are never stored; experts see the photo's description (the closed-list diagnosis) in the ticket question, not the photo. The diagnosis was tested on three public-domain photos, not on farmers' phone photos.
 - The landing page's images are hotlinked from the URLs in its design brief; without internet the landing shows its text on a plain background, and the app itself is unaffected. Its fly-in video is served from `frontend/public/landing/flyin.mp4`: the design's 14 MB original re-encoded to 3.1 MB with every frame a keyframe, so scrolling seeks straight to the frame for the scroll position.
-- Every screen (login, ask, records, expert queue and ticket, officer) was checked in headless Chrome at phone size (360 x 800, touch) and desktop size (1280 x 800): no sideways scrolling, text at least 13 px. It has not been tried on a physical low-end phone.
+- Every screen (login, ask, records, expert queue and ticket, officer) was checked in headless Chrome at phone size (360 x 800, touch) and desktop size (1280 x 800): no sideways scrolling, and no app text below 13 px (the landing page keeps smaller caption chips). It has not been tried on a physical low-end phone.
 
 ## Deliverables
 

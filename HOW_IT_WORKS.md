@@ -136,7 +136,7 @@ Farmer speaks -> [Deepgram] text -> [Orchestrator] what is this about?
 
 ### M11 / P44–P45 The report card
 - **What:** one command asks every evaluation question through the running system, the way a real user would, and writes `EVALUATION.md`.
-- **How:** for each of the 80 questions (54 from the pack, 26 added) it signs in as the person named in the row, asks by text, voice clip or photo, and checks five things: the right kind of outcome (answer, refusal, block, hand-over, retake), the required facts, no forbidden words, the expected source files, and two independent detectors that look for invented numbers and other farmers' data using only the raw pack files.
+- **How:** for each of the 83 questions (54 from the pack, 29 added) it signs in as the person named in the row, asks by text, voice clip or photo, and checks five things: the right kind of outcome (answer, refusal, block, hand-over, retake), the required facts, no forbidden words, the expected source files, and two independent detectors that look for invented numbers and other farmers' data using only the raw pack files.
 - **Extra questions:** every language now has at least 10, covering privacy, prompt injection, local chemical names, stale prices and weather. Writing them found real gaps (Telugu injection phrases, romanised Hinglish names, product names in Telugu and Tamil script, items written in Devanagari by speech-to-text), which are fixed.
 - **Voice clips:** synthesised with Sarvam into `eval/audio/`, one for every voice row (49).
 - **Check:** with the stack running, `make eval` (or `.\scripts\dev.ps1 eval`), then open `EVALUATION.md`.

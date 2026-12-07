@@ -21,10 +21,10 @@ Voice questions pay for speech to text and for the spoken answer; text and photo
 
 | sent as | questions | average | worst | average (INR) |
 |---|---|---|---|---|
-| photo | 5 | $0.00034 | $0.00059 | ₹0.029 |
+| photo | 5 | $0.00035 | $0.00059 | ₹0.030 |
 | photo_as_text | 1 | $0.00002 | $0.00002 | ₹0.002 |
 | text | 28 | $0.00001 | $0.00006 | ₹0.001 |
-| voice | 49 | $0.00578 | $0.01909 | ₹0.491 |
+| voice | 49 | $0.00610 | $0.02252 | ₹0.518 |
 
 ## Full voice loop per language (farmer speaks and listens)
 
@@ -33,18 +33,18 @@ Every question priced as if asked by voice and answered aloud: the measured spok
 | language | STT mode | avg audio s | average | worst | average (INR) |
 |---|---|---|---|---|---|
 | en | monolingual | 2.5 | $0.00478 | $0.01384 | ₹0.406 |
-| hi | multilingual | 3.3 | $0.00802 | $0.01911 | ₹0.681 |
+| hi | multilingual | 3.3 | $0.00844 | $0.02253 | ₹0.718 |
 | hi-en | multilingual | 3.3 | $0.00567 | $0.01065 | ₹0.482 |
-| mr | monolingual | 3.1 | $0.00600 | $0.01307 | ₹0.510 |
-| ta | monolingual | 2.8 | $0.00548 | $0.01140 | ₹0.466 |
+| mr | monolingual | 3.1 | $0.00633 | $0.01307 | ₹0.538 |
+| ta | monolingual | 2.8 | $0.00596 | $0.01140 | ₹0.507 |
 | te | multilingual | 3.0 | $0.00446 | $0.01019 | ₹0.379 |
 
 ## What drives the cost
 
 - For voice questions as measured: speech to text 4%, text to speech 96%, embeddings 0%, LLM 0%.
 - The LLM was asked on 9 of 83 questions (the rest were placed by the word rules); one call costs about $0.00006.
-- Photo diagnosis ran on 3 photo questions: about $0.00054 per photo (1515 input and 34 output tokens measured, thinking included). Photos that fail the quality check are never sent.
-- Average full voice loop across all 83 questions: $0.00576 (₹0.490); per 1,000 questions about $5.75985.
+- Photo diagnosis ran on 3 photo questions: about $0.00056 per photo (1515 input and 41 output tokens measured, thinking included). Photos that fail the quality check are never sent.
+- Average full voice loop across all 83 questions: $0.00595 (₹0.506); per 1,000 questions about $5.94768.
 - Spoken answers read only the localised sentences, not quoted document text (M8), which keeps TTS short.
 - One-off: indexing the 12 documents (13 chunks) once costs a fraction of a cent in embeddings.
 - Not included: fixed monthly infrastructure (Cloud Run, Cloud SQL, Memorystore, the Qdrant VM, the VPC connector in `infra/terraform`); per question it depends on volume and should be priced from the cloud pricing calculator for the chosen region.

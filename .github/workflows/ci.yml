@@ -120,8 +120,8 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install httpx==0.28.1
-      # Optional repository secret: with it retrieval uses Gemini embeddings (70/80 locally);
-      # without it the hash fallback misses document passages and those rows escalate (61/80).
+      # Optional repository secret: with it retrieval uses Gemini embeddings (75/83 locally);
+      # without it the hash fallback misses document passages and those rows escalate (fewer pass).
       - name: Write .env
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
