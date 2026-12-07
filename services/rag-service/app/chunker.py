@@ -79,6 +79,9 @@ def _blocks(pages: list[dict], default_section: str) -> list[dict]:
             if _is_heading(line):
                 flush()
                 section = _heading_text(line) or section
+                # Keep the heading in the text too: a quoted passage then carries its
+                # section name ("1. Pink bollworm"), which the answer cites.
+                paragraph.append(_heading_text(line))
                 continue
             if " | " in line:
                 flush()

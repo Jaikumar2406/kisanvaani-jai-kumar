@@ -4,7 +4,7 @@ from _pack_tools import FakeKnowledge, PackTools, ask, farmer, load_orchestrator
 
 load_orchestrator()
 
-from kv_orchestrator.agents.crop_health import _sections, best_section, products_in  # noqa: E402
+from kv_orchestrator.agents.crop_health import _sections, best_section, products_in, section_heading  # noqa: E402
 
 # Lines as the PDF/DOCX parsers return them (soybean guide is Hindi, cotton guide English).
 SOYBEAN_TEXT = "\n".join([
@@ -120,3 +120,15 @@ def test_unclear_crop_escalates_instead_of_guessing():
     response = ask("What is this disease on my leaves?", farmer("F0035", "Erode"), tools, FakeKnowledge([COTTON]))
     assert response["outcome"] == "escalated" and response["ticket"]
     assert "Florimectin" not in response["answer_text"] and "spray" not in response["answer_text"].lower()
+
+
+def test_citation_names_the_quoted_section():
+    cotton = "1. Pink bollworm\nLocal names: gulabi sundi (Hindi).\nSigns: Rosette flowers.\n2. Whitefly\nSigns: Yellow leaves."
+    sections = _sections(cotton)
+    assert [section_heading(section) for section in sections] == ["1. Pink bollworm", "2. Whitefly"]
+    assert section_heading("3.\nगेरुआरोग(Rust)\nपहचान: भूरे-लाल धब्बे।") == "3. गेरुआरोग(Rust)"
+
+
+def test_section_without_a_heading_falls_back_to_its_first_words():
+    heading = section_heading("Local names: kulai noi (Tamil). Signs: spindle-shaped spots on leaves with grey centres.")
+    assert heading.startswith("Local names: kulai noi") and len(heading) <= 63

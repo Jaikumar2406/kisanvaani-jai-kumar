@@ -49,11 +49,15 @@ def _sections(text: str) -> list[str]:
 
     lines = [line for line in (text or "").splitlines() if line.strip()]
     starts: list[int] = []
+    last_marker = -2
     for index, line in enumerate(lines):
         if not SECTION_START.match(line):
             continue
-        # "Signs:" right after "Local names:" belongs to the same section.
-        if starts and index == starts[-1] + 1 and lines[starts[-1]].lower().lstrip().startswith("local"):
+        # "Signs:" right after "Local names:" belongs to the same section. Compare with the
+        # previous marker line, not the section start, which may be a heading above it.
+        follows_local = index == last_marker + 1 and lines[last_marker].lower().lstrip().startswith("local")
+        last_marker = index
+        if starts and follows_local:
             continue
         start = index
         # Pull in a short heading such as "3." and "गेरुआरोग(Rust)" above the marker.
@@ -81,6 +85,25 @@ def best_section(text: str, query_terms: set[str]) -> str:
         return ""
     scored = [(len(_tokens(section) & query_terms), -index, section) for index, section in enumerate(sections)]
     return max(scored)[2]
+
+
+def section_heading(section: str) -> str:
+    """The heading of one guide section, for the citation: "3. गेरुआरोग(Rust)" or "Pink bollworm".
+
+    The lines above the "Signs:" / "पहचान:" / "Local names:" marker; failing that,
+    the start of the first line.
+    """
+
+    lines = [line.strip() for line in (section or "").splitlines() if line.strip()]
+    heading: list[str] = []
+    for line in lines:
+        if SECTION_START.match(line):
+            break
+        heading.append(line)
+    if heading:
+        return " ".join(heading)[:80]
+    first = lines[0] if lines else ""
+    return first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "..."
 
 
 def products_in(section: str) -> list[str]:
@@ -147,7 +170,8 @@ def run(ctx: AgentContext) -> AgentResult:
             name=doc.get("title") or "Document",
             file=doc.get("file_name") or "",
             as_of=doc.get("effective_from"),
-            section=doc.get("section"),
+            # Cite the pest or disease section that is quoted, not only the document.
+            section=section_heading(section) or doc.get("section"),
             page=doc.get("page"),
             doc_id=doc.get("doc_id"),
         )

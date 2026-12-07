@@ -73,3 +73,14 @@ def test_citation_includes_title_section_and_page():
     text = chunker.citation(chunk)
     assert chunk["title"] in text
     assert f"page {chunk['page']}" in text
+
+
+def test_heading_stays_in_the_chunk_text_and_names_the_section():
+    document = {
+        "doc_id": "D1", "path": "x.docx", "file_name": "x.docx", "title": "Guide", "language": "en",
+        "domains": ["crop_health"], "version": 1, "effective_from": "2026-01-01", "is_current": True,
+        "pages": [{"page": 1, "text": "# 1. Pink bollworm\nSigns: rosette flowers and holes in bolls."}],
+    }
+    chunk = chunker.chunk_document(document)[0]
+    assert chunk["text"].startswith("1. Pink bollworm")
+    assert chunk["section"] == "1. Pink bollworm"
