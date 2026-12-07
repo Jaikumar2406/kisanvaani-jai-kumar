@@ -1,4 +1,4 @@
-"""Shared agent contracts (AGENT_DESIGN section 2)."""
+"""Shared agent contracts."""
 
 from __future__ import annotations
 

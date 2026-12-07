@@ -1,4 +1,4 @@
-"""Own-order tools (LLD section 5, M2a). RLS restricts rows to the caller."""
+"""Own-order tools (M2a). RLS restricts rows to the caller."""
 
 from __future__ import annotations
 

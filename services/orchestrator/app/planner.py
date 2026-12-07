@@ -1,4 +1,4 @@
-"""Intent to ordered agent plan (AGENT_DESIGN section 3)."""
+"""Intent to ordered agent plan."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Intent -> agent planning (AGENT_DESIGN section 3)."""
+"""Intent -> agent planning."""
 
 from __future__ import annotations
 

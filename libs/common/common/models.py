@@ -1,7 +1,7 @@
 """Shared pydantic contracts.
 
-These mirror docs/LLD.md section 2. Every service imports these so request and
-response shapes stay identical across the gateway, orchestrator and tools.
+Every service imports these so request and response shapes stay identical
+across the gateway, orchestrator and tools.
 
 Rule of thumb: facts carry the numbers; the LLM only phrases them.
 """

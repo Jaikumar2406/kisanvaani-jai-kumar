@@ -1,4 +1,4 @@
-"""Agent-to-agent router (AGENT_DESIGN section 4).
+"""Agent-to-agent router.
 
 Agents never call each other. They return ``requests``; this module runs the
 target, records the hop in the trace, and runs the requester once more with the

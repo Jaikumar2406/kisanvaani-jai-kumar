@@ -1,4 +1,4 @@
-"""Market tools: latest price and price history (LLD section 5, M2a).
+"""Market tools: latest price and price history (M2a).
 
 Latest price prefers the feed file `feeds/prices_latest.json` and falls back to
 `market.mandi_prices`. History always comes from the table. Trend is computed in

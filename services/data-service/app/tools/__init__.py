@@ -1,1 +1,1 @@
-"""Typed data tools (LLD section 5). Pure logic; the route supplies the connection."""
+"""Typed data tools. Pure logic; the route supplies the connection."""

@@ -1,4 +1,4 @@
-"""LangGraph pipeline (LLD 4.2).
+"""LangGraph pipeline.
 
 understand -> safety_input -> make_plan -> run_agents -> compose -> safety_output -> finalize
 safety_input  BLOCK -> block, ESCALATE -> escalate
