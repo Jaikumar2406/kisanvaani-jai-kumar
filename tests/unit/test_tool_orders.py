@@ -72,3 +72,27 @@ def test_my_orders_status_filter_and_empty():
     sql, params = conn.calls[0]
     assert "lower(status) = lower(%s)" in sql
     assert params == ("F0001", "pending")
+
+
+def test_late_undelivered_orders_carry_days_late():
+    rows = [
+        ("O3", "D01", "DAP", Decimal("6"), "bag", Decimal("8100"), "dispatched",
+         date(2026, 11, 5), date(2026, 11, 12), None, "upi", None),
+        ("O4", "D01", "Urea", Decimal("2"), "bag", Decimal("534"), "delivered",
+         date(2026, 11, 1), date(2026, 11, 5), date(2026, 11, 9), "upi", None),
+        ("O5", "D01", "Seed", Decimal("1"), "bag", Decimal("800"), "placed",
+         date(2026, 11, 26), date(2026, 12, 8), None, "cash", None),
+    ]
+    result = orders.get_my_orders(_Conn(rows), farmer_id="F0001", fixed_today=date(2026, 12, 1))
+    facts = {f.key: f.value for f in result.facts}
+
+    assert facts["order:O3:days_late"] == 19
+    assert "order:O4:days_late" not in facts  # delivered, even if late
+    assert "order:O5:days_late" not in facts  # not due yet
+
+
+def test_without_a_clock_no_lateness_is_computed():
+    rows = [("O3", "D01", "DAP", Decimal("6"), "bag", Decimal("8100"), "dispatched",
+             date(2026, 11, 5), date(2026, 11, 12), None, "upi", None)]
+    facts = {f.key for f in orders.get_my_orders(_Conn(rows), farmer_id="F0001").facts}
+    assert "order:O3:days_late" not in facts

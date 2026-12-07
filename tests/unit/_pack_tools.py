@@ -315,6 +315,10 @@ class PackTools:
                 if r[key]:
                     facts.append(Fact(key=f"{prefix}:{key}", value=r[key]))
             facts.append(Fact(key=f"{prefix}:item", value=r["item_name"]))
+            if r["status"] in ("placed", "packed", "dispatched") and r["expected_delivery"]:
+                late = (TODAY - date.fromisoformat(r["expected_delivery"])).days
+                if late > 0:
+                    facts.append(Fact(key=f"{prefix}:days_late", value=late, unit="days"))
             facts.append(Fact(key=f"{prefix}:amount_rs", value=_num(r["amount_rs"]), source_ids=[0]))
         return ToolResult(facts=facts, sources=[_table("orders")])
 

@@ -192,7 +192,8 @@ def run_tool(tool: str, conn, identity: Identity, args: dict, settings: Settings
         return reference.get_schemes(conn)
     if tool == "get_my_orders":
         parsed = MyOrdersArgs(**args)
-        return orders.get_my_orders(conn, farmer_id=identity.user_id, status=parsed.status)
+        return orders.get_my_orders(conn, farmer_id=identity.user_id, status=parsed.status,
+                                    fixed_today=settings.fixed_today)
     if tool == "get_my_bookings":
         parsed = MyBookingsArgs(**args)
         return supply.get_my_bookings(conn, farmer_id=identity.user_id, status=parsed.status)

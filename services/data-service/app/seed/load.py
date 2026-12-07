@@ -378,6 +378,7 @@ def run_quality_checks(
         )
 
     findings.extend(_check_claims(conn))
+    findings.extend(_check_late_orders(conn))
     findings.extend(_check_staff_alignment(conn))
     return findings
 
@@ -422,6 +423,26 @@ def _check_claims(conn: psycopg.Connection) -> list[str]:
             )
             findings.append(f"crop_season {claim_id}")
     return findings
+
+
+def _check_late_orders(conn: psycopg.Connection) -> list[str]:
+    """Undelivered orders past their expected date with no delay reason (kept; answers say they are late)."""
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT order_id, status, expected_delivery FROM farmer.orders "
+            "WHERE status IN ('placed', 'packed', 'dispatched') AND expected_delivery < %s "
+            "AND coalesce(delay_reason, '') = '' ORDER BY order_id",
+            (FIXED_TODAY,),
+        )
+        rows = cur.fetchall()
+    for order_id, status, expected in rows:
+        days = (FIXED_TODAY - expected).days
+        log_issue(
+            conn, "farmer.orders", order_id, "late_no_reason",
+            f"{status}, expected {expected.isoformat()} ({days} days ago), no delay_reason", "kept",
+        )
+    return [f"late_no_reason {row[0]}" for row in rows]
 
 
 def _check_staff_alignment(conn: psycopg.Connection) -> list[str]:

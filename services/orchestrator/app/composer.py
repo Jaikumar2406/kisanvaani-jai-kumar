@@ -180,6 +180,11 @@ def _orders_answer(facts: dict, language: str, slots: dict) -> str:
             line += ", " + t("expected_on", language, date=data["expected_delivery"])
         if data.get("delay_reason"):
             line += f" ({t('delay', language, reason=data['delay_reason'])})"
+        if data.get("days_late") and not data.get("delivered_on"):
+            late = t("days_late", language, days=_fmt(data["days_late"]))
+            if not data.get("delay_reason"):
+                late += "; " + t("late_no_reason", language)
+            line += f" ({late})"
         parts.append(line + ".")
     return " ".join(parts)
 

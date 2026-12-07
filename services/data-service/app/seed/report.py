@@ -26,6 +26,7 @@ HANDLING = {
     "rejected_without_reason": "Flagged; status is still returned as stored.",
     "crop_season": "Flagged for review; the claim is not edited.",
     "id_order": "Flagged only; the ids are still returned as stored.",
+    "late_no_reason": "Kept. The orders tool adds the days late, and the answer tells the farmer the order is late, that no reason is recorded, and that their field officer can check it.",
 }
 
 TITLES = {
@@ -46,6 +47,7 @@ TITLES = {
     "rejected_without_reason": "Rejected claims without a reason",
     "crop_season": "Crop/season checks",
     "id_order": "Non-ascending ids",
+    "late_no_reason": "Late orders without a delay reason",
 }
 
 

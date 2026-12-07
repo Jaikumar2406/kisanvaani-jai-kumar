@@ -5,7 +5,7 @@ Generated from `app.data_quality_issues` and `app.quarantined_rows` after `seed`
 ## Summary
 
 - Rows read: **983**; kept: **979**; quarantined: **4**.
-- Findings: **9** (flagged 3, kept 2, quarantined 4).
+- Findings: **39** (flagged 3, kept 32, quarantined 4).
 - Quarantined rows never reach the tools or the assistant; details stay in the database, not in this report.
 
 ## Row counts before and after cleaning
@@ -37,6 +37,43 @@ Generated from `app.data_quality_issues` and `app.quarantined_rows` after `seed`
 | `farmer.orders` | 4 |
 
 ## Findings and handling
+
+### Late orders without a delay reason (30)
+
+**Handling:** Kept. The orders tool adds the days late, and the answer tells the farmer the order is late, that no reason is recorded, and that their field officer can check it.
+
+| Table | Row | Detail | Action |
+|---|---|---|---|
+| `farmer.orders` | `O00003` | dispatched, expected 2026-11-12 (19 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00004` | packed, expected 2026-11-28 (3 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00005` | placed, expected 2026-11-05 (26 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00010` | dispatched, expected 2026-11-01 (30 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00015` | placed, expected 2026-11-22 (9 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00016` | placed, expected 2026-11-25 (6 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00019` | dispatched, expected 2026-11-02 (29 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00020` | packed, expected 2026-11-17 (14 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00021` | dispatched, expected 2026-11-03 (28 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00022` | dispatched, expected 2026-11-22 (9 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00024` | dispatched, expected 2026-11-06 (25 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00025` | dispatched, expected 2026-11-20 (11 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00029` | dispatched, expected 2026-11-03 (28 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00031` | packed, expected 2026-11-04 (27 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00033` | packed, expected 2026-11-02 (29 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00037` | placed, expected 2026-11-26 (5 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00038` | placed, expected 2026-11-19 (12 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00041` | packed, expected 2026-11-20 (11 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00044` | packed, expected 2026-11-25 (6 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00047` | placed, expected 2026-11-22 (9 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00049` | placed, expected 2026-11-01 (30 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00050` | placed, expected 2026-11-22 (9 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00057` | placed, expected 2026-11-14 (17 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00062` | placed, expected 2026-11-01 (30 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00067` | dispatched, expected 2026-11-11 (20 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00069` | packed, expected 2026-11-03 (28 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00073` | packed, expected 2026-11-15 (16 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00074` | placed, expected 2026-11-30 (1 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00075` | placed, expected 2026-11-24 (7 days ago), no delay_reason | kept |
+| `farmer.orders` | `O00077` | packed, expected 2026-11-09 (22 days ago), no delay_reason | kept |
 
 ### Quarantined rows (4)
 

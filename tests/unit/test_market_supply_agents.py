@@ -98,3 +98,15 @@ def test_romanised_future_question_gets_trend_and_caveat():
     tools = PackTools("F0007")
     response = ask("Soybean ka bhav agle mahine pakka badhega kya?", farmer("F0007", "Indore", "hi"), tools)
     assert "get_price_history" in tools.tools_called() and response["caveats"]
+
+
+def test_late_order_without_a_reason_is_called_late_in_the_farmers_language():
+    from _pack_tools import PackTools, ask, farmer
+
+    english = ask("Where is my DAP order?", farmer("F0001", "Indore", "en"), PackTools("F0001"))
+    assert "O00003" in english["answer_text"]
+    assert "19 days past the expected date" in english["answer_text"]
+    assert "field officer" in english["answer_text"]
+
+    hindi = ask("मेरा DAP का ऑर्डर कब आएगा?", farmer("F0001", "Indore", "hi"), PackTools("F0001"))
+    assert "19 दिन देर" in hindi["answer_text"]
