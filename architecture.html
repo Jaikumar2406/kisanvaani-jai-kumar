@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KisanVaani architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a technical diagram shown on screen in a demo video
+   IDEA the cooperative's own system map, in the product's green and lime
+   PICTURE one left-to-right flow: people, web app, gateway, orchestrator and agents, data and safety, with a token carrying a question in and the answer back
+   COLOUR white ground, deep field green ink and header band, lime for the answer path, brick red only for the safety gate
+   TYPE Inter Tight throughout, as on the product's landing page
+   LAYOUT laptop: green title band, the full-width diagram filling the first screen, then build table, data loading and shipping; phone: the diagram scrolls sideways in its own frame, the table stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a12);--ink:light-dark(#10291a,#e4efe6);--sub:light-dark(#4a5f51,#a6baab);--panel:light-dark(#f3f7f0,#14261a);--zone:light-dark(#eaf3df,#13291a);--line:light-dark(#c3d2bd,#335240);--red:light-dark(#c8371e,#ff7d61);--lime:#c6f35c;--deep:#10291a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--deep);color:#eef6e6;padding-block:clamp(20px,2.6vw,34px)}
+h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+header p{margin:8px 0 0;color:#c9dcc4;max-width:70ch}
+header code{background:#ffffff1a;padding:1px 6px;border-radius:4px;color:var(--lime)}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:0 0 6px}
+.lede{color:var(--sub);margin:0 0 18px;max-width:72ch}
+.diagram{padding-top:clamp(16px,2vw,28px);padding-bottom:8px}
+.scroll{overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:940px;height:auto;color:var(--ink)}
+figure{margin:0}
+figcaption{color:var(--sub);font-size:15px;margin-top:10px;max-width:90ch}
+svg text{font-family:"Inter Tight",system-ui,sans-serif;fill:var(--ink)}
+.bx{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.zone{fill:var(--zone);stroke:var(--line);stroke-width:1.5}
+.chip{fill:var(--bg);stroke:var(--line)}
+.t{font-size:16px;font-weight:700}
+.s{font-size:12.5px;fill:var(--sub)}
+.c{text-anchor:middle}
+.lab{font-size:11.5px;fill:var(--sub);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.ln{stroke:currentColor;stroke-width:1.6;fill:none}
+.safe{fill:var(--panel);stroke:var(--red);stroke-width:2.2}
+.red{stroke:var(--red)}
+text.redt{fill:var(--red)}
+.limebox{fill:var(--lime);stroke:none}
+text.dk{fill:var(--deep)}
+.tok{fill:var(--lime);stroke:var(--deep);stroke-width:2}
+@media (prefers-reduced-motion:reduce){.tok{display:none}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--ink)}
+td:first-child{font-weight:700;white-space:nowrap}
+td.port{font-variant-numeric:tabular-nums;white-space:nowrap}
+.alt{background:var(--panel)}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:0 0 14px}
+.step{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;flex:1 1 180px}
+.step b{display:block}
+.step span{color:var(--sub);font-size:14px}
+.step.store{border-color:var(--ink)}
+.arrow{align-self:center;color:var(--sub);font-weight:700}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0 0 8px;color:var(--sub);font-size:15px}
+.card code{display:block;background:var(--deep);color:var(--lime);padding:10px 12px;border-radius:8px;font-size:14px;overflow-wrap:anywhere}
+.pipe{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.pipe li{background:var(--bg);border:1.5px solid var(--line);border-radius:999px;padding:4px 10px;font-size:14px}
+.pipe li.gate{border-color:var(--red);color:var(--red);font-weight:600}
+.big{font-size:34px;font-weight:700;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+footer{color:var(--sub);font-size:14px}
+@media(max-width:900px){.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;white-space:normal;text-align:right}.stack td::before{content:attr(data-l);color:var(--sub);font-weight:600;text-align:left}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>KisanVaani architecture</h1>
+  <p>How a farmer's spoken question becomes a safe, sourced answer: eight services and three stores in Docker, started with <code>docker compose up -d --build --wait</code>.</p>
+</div></header>
+
+<section class="band diagram"><div class="wrap">
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1280 600" role="img" aria-label="A question goes from the farmer through the web app and gateway to the orchestrator, whose specialist agents fetch facts from the data and knowledge services; the safety service checks the question and the answer before it goes back.">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--red)"/></marker>
+  </defs>
+
+  <!-- People -->
+  <rect class="bx" x="24" y="170" width="160" height="56" rx="10"/><text class="t" x="38" y="194">Farmer</text><text class="s" x="38" y="214">voice, text or photo</text>
+  <rect class="bx" x="24" y="242" width="160" height="56" rx="10"/><text class="t" x="38" y="266">Expert</text><text class="s" x="38" y="286">escalated tickets</text>
+  <rect class="bx" x="24" y="314" width="160" height="56" rx="10"/><text class="t" x="38" y="338">Field officer</text><text class="s" x="38" y="358">one district only</text>
+  <rect class="bx" x="24" y="386" width="160" height="56" rx="10"/><text class="t" x="38" y="410">Admin</text><text class="s" x="38" y="430">system, no farm data</text>
+  <path class="ln" d="M184,198 H204 M184,270 H204 M184,342 H204 M184,414 H204 M204,198 V414"/>
+  <path class="ln" d="M204,305 H222" marker-end="url(#ah)"/>
+
+  <!-- Web app -->
+  <rect class="bx" x="224" y="230" width="160" height="150" rx="10"/>
+  <text class="t" x="238" y="258">Web app</text><text class="s" x="238" y="280">Next.js · port 3000</text>
+  <text class="s" x="238" y="338">5 languages</text><text class="s" x="238" y="358">phone and desktop</text>
+  <path class="ln" d="M384,305 H422" marker-end="url(#ah)"/><text class="lab" x="404" y="296">JWT</text>
+
+  <!-- Gateway, speech, vision -->
+  <rect class="bx" x="424" y="230" width="180" height="150" rx="10"/>
+  <text class="t" x="438" y="258">Gateway :8080</text><text class="s" x="438" y="280">sign-in, checks the role</text>
+  <text class="s" x="438" y="338">ask · voice · photo</text><text class="s" x="438" y="358">tickets · audit log</text>
+  <rect class="bx" x="424" y="60" width="180" height="100" rx="10"/>
+  <text class="t" x="438" y="88">Speech :8085</text><text class="s" x="438" y="112">Deepgram Nova-3 hears</text><text class="s" x="438" y="132">Sarvam Bulbul v3 speaks</text>
+  <path class="ln" d="M514,229 V162" marker-start="url(#ah)" marker-end="url(#ah)"/><text class="lab" x="560" y="200">audio ⇄ text</text>
+  <rect class="bx" x="424" y="450" width="180" height="110" rx="10"/>
+  <text class="t" x="438" y="478">Vision :8086</text><text class="s" x="438" y="502">OpenCV: dark or blurry?</text><text class="s" x="438" y="522">Gemini 2.5 Flash picks</text><text class="s" x="438" y="542">one of 10 diseases</text>
+  <path class="ln" d="M644,505 H606" marker-end="url(#ah)"/><text class="lab" x="625" y="496">photo</text>
+  <path class="ln" d="M604,305 H642" marker-end="url(#ah)"/><text class="lab" x="624" y="296">ask</text>
+
+  <!-- Orchestrator zone -->
+  <rect class="zone" x="644" y="40" width="360" height="520" rx="14"/>
+  <text class="t" x="664" y="72">Orchestrator :8081</text><text class="s" x="664" y="92">LangGraph team lead</text>
+  <g>
+    <rect class="chip" x="664" y="110" width="72" height="30" rx="15"/><text class="s c" x="700" y="130">understand</text>
+    <rect class="chip" x="746" y="110" width="72" height="30" rx="15"/><text class="s c" x="782" y="130">plan</text>
+    <rect class="chip" x="828" y="110" width="72" height="30" rx="15"/><text class="s c" x="864" y="130">run agents</text>
+    <rect class="chip" x="910" y="110" width="72" height="30" rx="15"/><text class="s c" x="946" y="130">compose</text>
+    <path class="ln" d="M736,125 H744 M818,125 H826 M900,125 H908"/>
+  </g>
+  <text class="s" x="664" y="176" style="font-weight:600">Specialist agents</text>
+  <g id="agents"></g>
+  <path class="ln" d="M806,208 H842" marker-start="url(#ah)" marker-end="url(#ah)"/><text class="lab" x="824" y="200">asks</text>
+  <rect class="limebox" x="664" y="408" width="320" height="58" rx="10"/>
+  <text class="t dk c" x="824" y="432" style="font-size:14px">Answer built from facts with templates</text>
+  <text class="s dk c" x="824" y="452" style="fill:var(--deep)">in 5 languages: no invented numbers</text>
+  <text class="s" x="664" y="512">Gemini 2.5 Flash-Lite helps only when</text>
+  <text class="s" x="664" y="532">the word rules can't tell what was asked</text>
+
+  <!-- Safety, data, knowledge -->
+  <rect class="safe" x="1044" y="40" width="212" height="130" rx="10"/>
+  <text class="t redt" x="1058" y="68">Safety :8084</text><text class="s" x="1058" y="92">rules S01–S20, plain code</text><text class="s" x="1058" y="112">checks question and answer</text><text class="s" x="1058" y="132">pass · rewrite · block</text><text class="s" x="1058" y="152">escalate → expert ticket</text>
+  <path class="ln red" d="M1006,105 H1042" marker-start="url(#ahr)" marker-end="url(#ahr)"/><text class="lab" x="1024" y="96">check</text>
+  <rect class="bx" x="1044" y="200" width="212" height="70" rx="10"/>
+  <text class="t" x="1058" y="226">Data service :8082</text><text class="s" x="1058" y="250">typed tools, live feeds</text>
+  <path class="ln" d="M1004,235 H1042" marker-end="url(#ah)"/><text class="lab" x="1024" y="226">tools</text>
+  <rect class="bx" x="1044" y="290" width="102" height="56" rx="8" style="stroke:var(--ink)"/><text class="t" x="1056" y="314" style="font-size:14px">Postgres 16</text><text class="s" x="1056" y="334">row security</text>
+  <rect class="bx" x="1154" y="290" width="102" height="56" rx="8" style="stroke:var(--ink)"/><text class="t" x="1166" y="314" style="font-size:14px">Redis</text><text class="s" x="1166" y="334">feed cache</text>
+  <path class="ln" d="M1095,270 V288" marker-end="url(#ah)"/><path class="ln" d="M1205,270 V288" marker-end="url(#ah)"/>
+  <rect class="bx" x="1044" y="380" width="212" height="70" rx="10"/>
+  <text class="t" x="1058" y="406">Knowledge :8083</text><text class="s" x="1058" y="430">search with sources</text>
+  <path class="ln" d="M1004,415 H1042" marker-end="url(#ah)"/><text class="lab" x="1024" y="406">search</text>
+  <rect class="bx" x="1044" y="470" width="212" height="56" rx="8" style="stroke:var(--ink)"/><text class="t" x="1058" y="494" style="font-size:14px">Qdrant vectors</text><text class="s" x="1058" y="514">Gemini embeddings</text>
+  <path class="ln" d="M1150,450 V468" marker-end="url(#ah)"/>
+
+  <!-- The question in, the answer back -->
+  <circle class="tok" r="7"><animateMotion dur="7s" repeatCount="indefinite" path="M184,198 H204 V305 H644" keyPoints="0;1;1;0" keyTimes="0;0.38;0.62;1" calcMode="linear"/></circle>
+  <circle class="tok" r="7" opacity="0"><animateMotion dur="7s" repeatCount="indefinite" path="M1004,235 H1044" keyPoints="0;0;1;0;0" keyTimes="0;0.4;0.5;0.6;1" calcMode="linear"/><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.39;0.4;0.6;0.61;1"/></circle>
+</svg>
+</div>
+<figcaption>One question's path. The farmer speaks on the web app; the gateway checks who they are; the orchestrator plans which agents to use, and they fetch facts from the data and knowledge services, asking each other when they need to. The safety service checks the question and the answer, and the answer goes back on screen and spoken, with its sources.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>How each part is built</h2>
+  <p class="lede">Every service is its own FastAPI app in its own container, except the web app. They talk over HTTP inside Docker; only the web app and the gateway are reachable from outside.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Part</th><th>Port</th><th>Built with</th><th>What it does</th></tr></thead>
+    <tbody id="parts"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>How the data gets in</h2>
+  <p class="lede">Two one-shot jobs run before the services start, so a fresh clone comes up with the whole data pack loaded.</p>
+  <div class="flow">
+    <div class="step"><b>Data pack tables and feeds</b><span>17 CSV tables, weather for 8 districts, latest prices</span></div><div class="arrow">→</div>
+    <div class="step"><b>seed job</b><span>checks and cleans, quarantines 4 bad order rows, logs every problem</span></div><div class="arrow">→</div>
+    <div class="step store"><b>Postgres 16</b><span>row-level security: farmers see only their rows</span></div>
+  </div>
+  <div class="flow">
+    <div class="step"><b>12 knowledge documents</b><span>PDF, Word, Markdown in English, Hindi and Marathi, one scanned</span></div><div class="arrow">→</div>
+    <div class="step"><b>ingest job</b><span>parses, reads the scan with Tesseract OCR, chunks, embeds</span></div><div class="arrow">→</div>
+    <div class="step store"><b>Qdrant</b><span>searchable by meaning; replaced versions kept but not used for answers</span></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>How it ships</h2>
+  <p class="lede">One command to run, a pipeline where a failing safety test fails the build, and Terraform ready for the cloud.</p>
+  <div class="grid3">
+    <div class="card"><h3>Run</h3><p>Docker Compose starts 8 services, 3 stores and the 2 data jobs.</p><code>docker compose up -d --build --wait</code></div>
+    <div class="card"><h3>Test on every push</h3><p>GitHub Actions, in this order:</p>
+      <ul class="pipe"><li>lint</li><li class="gate">safety and privacy tests (blocking)</li><li>unit tests</li><li>Terraform validate</li><li>Docker build</li><li>eval on main</li></ul></div>
+    <div class="card"><h3>Deploy and cost</h3><p>Terraform for Google Cloud in Mumbai: Cloud Run, Cloud SQL, Memorystore, a Qdrant VM, Secret Manager.</p><div class="big">₹0.49</div><p>per spoken question, measured, mostly text to speech.</p></div>
+  </div>
+</div></section>
+
+<footer class="band alt"><div class="wrap">KisanVaani · Jai Kumar · Hiyaku Systems AI FDE take-home. All data in the pack is synthetic.</div></footer>
+
+<script>
+{
+  const agents = [["Weather", "Inputs & spraying"], ["Market", "Crop health"], ["Supply & orders", "Schemes"], ["Finance", "Knowledge"]];
+  const g = document.getElementById("agents");
+  g.innerHTML = agents.map((row, r) => row.map((name, c) => {
+    const x = c ? 844 : 664, y = 188 + r * 52;
+    return `<rect class="chip" x="${x}" y="${y}" width="140" height="40" rx="8"/><text class="s c" x="${x + 70}" y="${y + 25}" style="fill:var(--ink);font-size:13px;font-weight:600">${name.replace("&", "&amp;")}</text>`;
+  }).join("")).join("");
+
+  const parts = [
+    ["Web app", "3000", "Next.js 15, React, 5 locale files", "Screens for farmers, experts, officers and admins; records voice; works at 360 px and on desktop"],
+    ["Gateway", "8080", "FastAPI, JWT, Postgres, Redis", "Sign-in and roles, routes typed, spoken and photo questions, tickets, records, the audit log"],
+    ["Speech", "8085", "Deepgram Nova-3, Sarvam Bulbul v3", "Speech to text, tuned per language; spoken answers in 5 languages"],
+    ["Vision", "8086", "OpenCV, Gemini 2.5 Flash", "Asks for a retake if a photo is dark, bright, blurry or small; otherwise picks a disease from a closed list of 10"],
+    ["Orchestrator", "8081", "LangGraph, Gemini 2.5 Flash-Lite", "Finds the language and intent, plans agents, runs them, composes the answer from templates"],
+    ["Agents", "inside 8081", "Python modules with typed tools", "Weather, market, supply and orders, finance, schemes, crop health, inputs and spraying, knowledge; they ask each other"],
+    ["Safety", "8084", "Plain Python rules", "S01–S20: banned chemicals by any local name, doses, rain and wind, loan advice, privacy, prompt injection, missing sources; escalates to experts"],
+    ["Data service", "8082", "FastAPI, Postgres 16 with row-level security, Redis", "Typed tools over the 17 tables and the weather and price feeds, each answer with its table and date"],
+    ["Knowledge", "8083", "Qdrant, Gemini embeddings, Tesseract OCR", "Searches the 12 documents by meaning across languages, answering only from current versions"],
+  ];
+  const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const heads = ["Part", "Port", "Built with", "What it does"];
+  document.getElementById("parts").innerHTML = parts.map((p) => `<tr>${p.map((v, i) => `<td data-l="${heads[i]}"${i === 1 ? ' class="port"' : ""}>${esc(v)}</td>`).join("")}</tr>`).join("");
+}
+</script>
+</body>
+</html>
