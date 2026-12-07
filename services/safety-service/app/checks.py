@@ -212,6 +212,12 @@ def _check_output(payload: dict, identity: dict, ref: Reference) -> Verdict:
         agent = results[0].get("agent") if results else None
         return escalate("S12", "escalated_no_guide", language, escalation.domain_for(agent, intents))
 
+    # S13: a farming question the agents could not answer goes to an expert, with a ticket,
+    # instead of "I could not find a reliable answer" and nothing else.
+    if payload.get("unanswered") and role == "farmer":
+        agent = results[0].get("agent") if results else None
+        return escalate("S13", "escalated_next_steps", language, escalation.domain_for(agent, intents))
+
     # S10: facts without any source cannot be shown.
     if facts and not sources:
         return escalate("S10", "escalated_next_steps", language, escalation.domain_for(None, intents))

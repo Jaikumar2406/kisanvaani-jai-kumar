@@ -112,3 +112,33 @@ def test_required_keys_from_safety_design():
         assert key in TEMPLATES
     assert "retake" in render("retake_photo_dark", "en") and "light" in render("retake_photo_dark", "en")
     assert "retake" in render("retake_photo_blurry", "en") and "clear" in render("retake_photo_blurry", "en")
+
+
+def test_unanswered_farming_question_goes_to_an_expert(ref, farmer_claims):
+    # The agents ran but found nothing: the farmer gets a ticket, not just "no reliable answer".
+    payload = {"question": "When will my tractor be repaired?", "draft": "I could not find a reliable answer.",
+               "language": "en", "intents": ["supply"], "unanswered": True,
+               "results": [{"agent": "supply_chain", "status": "ok", "caveats": [], "confidence": 1.0}]}
+    verdict = check_output(payload, farmer_claims, ref)
+    assert verdict.verdict == "ESCALATE" and verdict.rule_id == "S13"
+    assert verdict.details["domain"] == "supply_chain"
+
+
+def test_unanswered_staff_question_is_not_ticketed(ref):
+    staff = {"sub": "S001", "role": "field_officer", "district": "Indore"}
+    payload = {"question": "x", "draft": "I could not find a reliable answer.", "language": "en",
+               "intents": ["supply"], "unanswered": True, "results": []}
+    assert check_output(payload, staff, ref).rule_id != "S13"
+
+
+def test_end_to_end_unanswered_question_opens_a_ticket():
+    tools = PackTools("F0001")
+    response = ask("When will my tractor be repaired?", farmer("F0001", "Indore", "en"), tools)
+    assert response["outcome"] == "escalated" and response["ticket"]
+    assert "could not find a reliable answer" not in response["answer_text"]
+
+
+def test_end_to_end_spray_today_is_answered_for_the_first_forecast_day():
+    response = ask("Can I spray today?", farmer("F0001", "Indore", "en"), PackTools("F0001"))
+    assert response["outcome"] == "answered"
+    assert "2026-12-02" in response["answer_text"]

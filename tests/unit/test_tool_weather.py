@@ -65,3 +65,17 @@ def test_dry_window_skips_wet_days():
     }
     assert weather.compute_dry_window(doc, date(2026, 12, 2)) == ("2026-12-03", "2026-12-04", 2)
     assert weather.compute_dry_window({"forecast": []}, date(2026, 12, 2)) is None
+
+
+def test_today_falls_back_to_the_first_forecast_day_and_says_so():
+    # The feed starts on 2 Dec; at 21:30 on 1 Dec "can I spray today?" used to get no answer.
+    result = weather.get_weather(feeds_dir=FEEDS, district="Indore", day=FIXED, fixed_today=FIXED)
+    assert result.status == "ok"
+    assert _facts(result)["date"] == "2026-12-02"
+    assert result.sources[0].as_of == "2026-12-02"
+    assert any("no forecast for today" in caveat for caveat in result.caveats)
+
+
+def test_a_missing_future_day_is_still_not_listed():
+    result = weather.get_weather(feeds_dir=FEEDS, district="Indore", day=date(2026, 12, 20), fixed_today=FIXED)
+    assert result.status == "not_listed"

@@ -76,6 +76,16 @@ def get_weather(
 
     target = day or (fixed_today + timedelta(days=1))
     record = select_forecast(doc, target)
+    notes: list[str] = []
+    if record is None and target == fixed_today:
+        # The feed starts tomorrow (it is 21:30 today), so "can I spray today?" gets the
+        # first forecast day, named in the answer, instead of no answer at all.
+        later = sorted(str(item.get("date")) for item in doc.get("forecast") or []
+                       if str(item.get("date")) > fixed_today.isoformat())
+        if later:
+            target = date.fromisoformat(later[0])
+            record = select_forecast(doc, target)
+            notes.append(f"no forecast for today ({fixed_today.isoformat()}); this is for {target.isoformat()}")
     if record is None:
         return ToolResult(
             status="not_listed",
@@ -94,7 +104,7 @@ def get_weather(
     ]
 
     window = compute_dry_window(doc, target)
-    caveats: list[str] = []
+    caveats: list[str] = list(notes)
     if window is None:
         caveats.append(f"no dry window in the {district} forecast from {target.isoformat()}")
     else:

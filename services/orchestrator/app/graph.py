@@ -56,6 +56,8 @@ def _output_payload(state: RunState) -> dict:
         ],
         "needs_info": [slot for result in results for slot in result.missing],
         "confidence": state.get("confidence"),
+        # The agents ran but found nothing to say: safety hands this to an expert (S13).
+        "unanswered": state.get("answer_text") == phrase("no_answer", state.get("language", "en")),
     }
 
 

@@ -181,6 +181,13 @@ class PackTools:
             return ToolResult(status="not_listed", caveats=[f"no weather feed for {district}"])
         day = date or (TODAY + timedelta(days=1)).isoformat()
         record = next((r for r in doc["forecast"] if r["date"] == day), None)
+        caveats = []
+        if record is None and day == TODAY.isoformat():
+            # The feed starts tomorrow: "today" gets the first forecast day, said in a caveat.
+            record = min((r for r in doc["forecast"] if r["date"] > day), key=lambda r: r["date"], default=None)
+            if record is not None:
+                caveats.append(f"no forecast for today ({day}); this is for {record['date']}")
+                day = record["date"]
         if record is None:
             return ToolResult(status="not_listed", caveats=[f"no forecast for {district} on {day}"])
         facts = [
@@ -191,7 +198,7 @@ class PackTools:
             Fact(key="wind_kmph", value=record["wind_kmph"], unit="kmph", source_ids=[0]),
         ]
         source = Source(type="feed", name="weather", file=f"{district.lower()}.json", as_of=day)
-        return ToolResult(facts=facts, sources=[source])
+        return ToolResult(facts=facts, sources=[source], caveats=caveats)
 
     def _resolve(self, name: str) -> dict | None:
         key = name.lower()
