@@ -18,8 +18,7 @@ env:
 	@if [ ! -f .env ]; then cp .env.example .env; echo "created .env from .env.example"; else echo ".env already exists"; fi
 
 up: env
-	docker compose up -d --build --remove-orphans
-	@sleep 5
+	docker compose up -d --build --remove-orphans --wait
 	@$(MAKE) health
 
 down:

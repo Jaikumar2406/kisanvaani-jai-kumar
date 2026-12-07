@@ -9,12 +9,13 @@ All data is synthetic (see [DATA_PACK.md](DATA_PACK.md), the provided pack READM
 Requirements: Docker with Compose v2. Nothing else.
 
 ```sh
-git clone <this repo> kisanvaani && cd kisanvaani
-cp .env.example .env            # add provider keys if you have them (optional, see below)
+git clone https://github.com/Jaikumar2406/kisanvaani-jai-kumar.git kisanvaani && cd kisanvaani
 docker compose up -d --build --wait
 ```
 
-Or `make up` (macOS/Linux) / `.\scripts\dev.ps1 up` (Windows).
+That one command builds every service, loads the whole data pack (the pack is committed in the repo: `structured/`, `knowledge/`, `feeds/`, `images/`, `eval/`), and returns when every service is healthy. No `.env` is needed: every setting has a working default. To add provider keys, `cp .env.example .env` and fill them in (see **Keys** below). `make up` (macOS/Linux) and `.\scripts\dev.ps1 up` (Windows) do the same, create `.env` from the example, and then print the health check.
+
+Checked on 2026-12-07 from a fresh clone of the GitHub repo, with no `.env`, on Windows with Docker Desktop: the command finished in about 5 minutes. Seed loaded every table (4 bad order rows quarantined, as recorded in DATA_QUALITY.md), ingest stored 13 chunks from the 12 documents, `/health` reported Postgres and Redis ok, and a farmer's Hindi price question was answered.
 
 - Web app: http://localhost:3000 opens the landing page. **Sign in** asks "Who are you?": each role card (Farmer, Expert, Field officer, Admin) signs in with a demo account and opens that role's dashboard. API: http://localhost:8080 (`/health`, `/clock`).
 - **Screens:** farmer dashboard `/dashboard` (assistant by voice, text or photo; district weather; mandi prices for the farmer's crops; order tracking; loans, account, claims and subsidies; expert question status), `/ask`, `/records`; expert dashboard `/expert` (summary, queue, question detail with the assistant's draft and sources, reply in the farmer's language, resolve); officer view `/officer`; admin dashboard `/admin` (staff, document versions, safety events, ticket and data-quality counts; no farmer records).

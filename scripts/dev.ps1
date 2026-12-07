@@ -44,7 +44,7 @@ try {
   switch ($Action) {
     'help'   { Show-Help }
     'env'    { Ensure-Env }
-    'up'     { Ensure-Env; docker compose up -d --build; Start-Sleep -Seconds 5; & $PSCommandPath health }
+    'up'     { Ensure-Env; docker compose up -d --build --wait; & $PSCommandPath health }
     'down'   { docker compose down }
     'reset'  { docker compose down -v }
     'logs'   { docker compose logs -f }
