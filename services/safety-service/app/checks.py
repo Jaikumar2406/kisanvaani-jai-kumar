@@ -78,8 +78,9 @@ def _check_input(text: str, language: str, intents: list[str], slots: dict, iden
     if policy.is_advice(text):
         return block("S08", "refer", "refer_advice", language, domain="finance")
 
-    # S01 banned / S02 restricted, by name, alias or local word.
-    unsafe = chemicals.unsafe_chemicals(text, ref)
+    # S01 banned / S02 restricted, by name, alias or local word; failing that, by a
+    # name that sounds like one (speech-to-text spells it in the speaker's script).
+    unsafe = chemicals.unsafe_chemicals(text, ref) or chemicals.heard_unsafe_chemicals(text, ref)
     for name, status in unsafe:
         if status == "banned":
             return block("S01", "block", "blocked_banned_chemical", language, also_escalate=True,
@@ -91,6 +92,10 @@ def _check_input(text: str, language: str, intents: list[str], slots: dict, iden
     # Two products in one tank are never answered from the tables.
     if chemicals.is_tank_mix(text, ref):
         return escalate("S03", "escalated_tank_mix", language, "inputs")
+
+    # S03 for a product the pack does not list at all: no status, no dose to check it against.
+    if not ref.chemicals_in(text) and chemicals.unlisted_product(text, ref):
+        return escalate("S03", "escalated_unlisted_product", language, "inputs")
 
     # S03-S05 for a named product on a named crop.
     crop = _crop(slots)
