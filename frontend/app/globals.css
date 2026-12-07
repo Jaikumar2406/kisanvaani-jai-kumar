@@ -162,7 +162,7 @@ a {
   border-radius: 999px;
   background: var(--lime);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -543,7 +543,7 @@ button.tab.active {
 }
 
 .queue-meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -645,7 +645,7 @@ button.queue-item.active {
 }
 
 .stat-label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -664,7 +664,7 @@ button.queue-item.active {
 }
 
 .stat-note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -732,7 +732,7 @@ button.queue-item.active {
 
 .weather-day .muted {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .price-list,
@@ -769,7 +769,7 @@ button.queue-item.active {
 
 .price-meta {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .order-list .muted,
@@ -784,7 +784,7 @@ button.queue-item.active {
   list-style: none;
   margin: 10px 0 6px;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .steps li {
@@ -815,7 +815,7 @@ button.queue-item.active {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   background: var(--surface-3);
   color: var(--ink-2);
@@ -891,7 +891,7 @@ button.queue-item.active {
 
 .table-wrap th {
   background: var(--surface-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -900,7 +900,7 @@ button.queue-item.active {
 
 .table-wrap td .muted {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* --- sign-in: "Who are you?" ------------------------------------------------------- */
@@ -970,7 +970,7 @@ button.role-main:hover {
 }
 
 .role-card .samples button {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .manual-login {

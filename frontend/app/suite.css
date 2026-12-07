@@ -108,7 +108,7 @@ main:has(.sidebar) .card {
 
 .side-help span {
   color: rgba(232, 245, 233, 0.7);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -312,7 +312,7 @@ button.tab.active {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--green-600);
 }
@@ -598,13 +598,13 @@ button.talk:hover {
 }
 
 .bar-num {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);
 }
 
 .bar-day {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
   transform: translateY(18px);
 }
@@ -733,7 +733,7 @@ button.role-main:hover {
     padding: 6px 4px;
     border-radius: 12px;
     color: var(--ink-3);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     text-decoration: none;
   }
@@ -970,7 +970,7 @@ button.danger {
   padding: 3px 10px;
   border-radius: 999px;
   background: #f1f4ef;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1020,7 +1020,7 @@ button.danger {
 .line-chart .axis,
 .donut .axis {
   fill: var(--ink-3);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .donut {
@@ -1276,7 +1276,7 @@ button.danger {
 
 .key-stat em {
   font-style: normal;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1428,7 +1428,7 @@ button.danger {
 
 .map-note {
   margin: 6px 0 12px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1439,7 +1439,7 @@ button.danger {
   background: rgba(255, 255, 255, 0.95);
   color: var(--green-800);
   font-weight: 700;
-  font-size: 12px;
+  font-size: 13px;
   box-shadow: 0 2px 8px rgba(16, 41, 26, 0.18);
 }
 
@@ -1510,7 +1510,7 @@ button.role-main.selected {
   border-radius: 50%;
   background: #eef2ec;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1545,7 +1545,7 @@ button.role-main.selected {
 
 .small-note {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 
@@ -1589,7 +1589,7 @@ input.code-input {
 
 .avatar-text em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--ink-3);
 }
 
@@ -1619,4 +1619,9 @@ input.code-input {
 .name-form .row button {
   margin: 0;
   white-space: nowrap;
+}
+
+/* The map credit (Leaflet, OpenStreetMap) stays readable too: no app text below 13px. */
+.leaflet-container .leaflet-control-attribution {
+  font-size: 13px;
 }
